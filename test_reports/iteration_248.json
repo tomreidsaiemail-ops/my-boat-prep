@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Welcome 'Finding things on your boat' dialog changes and the new Cutlery Drawer tour as test-user-pro/main, frontend only, on 390x844 and 430x932 phone viewports, with Mongo setup and checks. All 7 requested flows pass: (1) the new texts are exact and the drag-and-drop text is gone; (2) the tour checkbox glows yellow, is ticked, disabled and can't be unticked, and the dive button glows yellow; (3) on a complete boat, dive changes the home list and opens the Galley zone window with the yellow help, even with Galley photos present and mbp_zone_help already set; (4) if the Cutlery Drawer is missing it is created; (5) on a boat with no Galley, an Orange Galley and a new Cutlery Drawer are made; (6) with boat details missing, the Set Up wizard opens first and the Galley help opens on both Finish and close, with no zone-tip dialog; (7) with the drawer's own photo there is no tour and only Boat Inventory opens, while the sample scan stores sample:true so the tour still shows. Continue with Welcome... also still works.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Sonner toasts over the zone window and Magic Scan Discoveries on phones", "issue": "The 'Home list changed' and 'N Magic generations left' toasts sit at the bottom of the screen for a few seconds. They cover zone-dialog-galley-done-btn and scan-review-save-btn, the buttons the tour asks the skipper to press next, so a tap at that moment hits the toast. Playwright clicks at those spots were caught by the toast. Pre-existing toast placement, but the new tour makes it more likely.", "selector": "[data-sonner-toast], zone-dialog-galley-done-btn, scan-review-save-btn", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finding things on your boat dialog", "issues": ["Because the tour checkbox is disabled, the browser draws it greyed (a grey tick, low contrast on the yellow). It looks inactive rather than 'ticked'. Consider a styled read-only tick (e.g. a navy box with a Check icon, or pointer-events-none without disabled)."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: move or shorten the toasts during the Galley tour so they don't cover the Done/Save buttons on phones (e.g. a top position or a shorter duration)",
+    "Optional: give the read-only tour checkbox a non-greyed ticked look"
+  ],
+  "critical_code_review_comments": [
+    "BoatPrep onMakeHome: the tour starts by setTimeout(startGalleyTour, 500), with sessionStorage as a fallback for when InventoryList mounts later. This worked every time in testing. If InventoryList never loads (e.g. offline), the mbp:galley-tour sessionStorage flag stays and fires the next time Boat Inventory loads in that tab. Acceptable, but worth knowing.",
+    "No Galley: the new Galley is only a zone on the Cutlery Drawer area (like Batch Magic Scan's). No Galley swatch is added to the overview schematic, so the Galley doesn't show on the zone map drawing. This matches the spec ('like Batch Magic Scan's').",
+    "ownCutleryPhoto looks at every top-level 'Cutlery Drawer', in any zone. A drawer with its own photo outside the Galley also hides the tour. This is fine per the spec."
+  ],
+  "updated_files": ["/app/test_reports/iteration_248.json"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (7/7 requested flows)"},
+  "seed_data_creation": "Backed up test-user-pro/main (user_boats) and the users doc with mongoexport to /tmp/bk248, and restored them with mongoimport --mode=upsert after every scenario and at the end. Verified: 14 areas, 3 zone maps, home boatInventory, model Oceanis 38 / 2014, Cutlery Drawer with no photo, welcome answers {find: yes}. To run the sample scan I set magic_quota free_used 50 -> 48 and set it back to 50 afterwards (2 scans used). Left behind: 2 ai_scans/ai_usage log docs and one uploaded sample photo file in storage (2babadef-...), which no boat references after the restore.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Cookie session_token=test_session_pro_1. To re-ask the find question without the Model Vessel step: db.users.updateOne({user_id:'test-user-pro'},{$set:{'welcome.answers':{}, 'welcome.mv_ack':true}}). The Welcome screen is forced on open: press 'Not now' on 'Trip Planning has finished', then welcome-promo-continue-btn. The pro user's Magic quota is used up (free_used 50); lower it temporarily to scan. Galley Cutlery Drawer id amwy0syowyh2p. The setup wizard Next is setup-next-btn on the details step and setup-tap-next-btn on the schematic steps.",
+  "verified": [
+    "Note texts: welcome-find-note-steps = 3 bullets exactly; the 'I would like to dive straight into Boat Inventory and be guided through Magic Scanning.' line; welcome-find-note-setup = 4 new bullets; no 'drag and drop'",
+    "welcome-find-note-tour has the mbp-glow class (yellow rgb(253,230,138) plus an amber ring) and sits directly above welcome-find-note-dive-btn (also mbp-glow). The checkbox is checked and disabled and stays checked after clicking it or its label",
+    "Complete boat (Galley with Fridge photo and Galley zone photos, mbp_zone_help set): toast 'Home list changed', home = Boat Inventory (persisted in Mongo), zone-dialog-galley opens with 'Would you like some help Magic Scanning the Cutlery Drawer?' and zone-dialog-galley-first-help-yes-btn, and no duplicate Cutlery Drawer",
+    "Galley without a Cutlery Drawer: 'We've added a Cutlery Drawer to your Galley.' and the drawer is persisted with zone Galley/Orange",
+    "No Galley (swatch, Galley maps and area zones removed): an Orange Galley chip and a new Cutlery Drawer (Galley/Orange), persisted",
+    "Missing model/year: the inventory-setup-wizard opens first. Closing it, or Finish, opens the Galley help; no zone-tip dialog; model/year saved",
+    "Own (non-sample) Cutlery Drawer photo: no tour checkbox; the dive opens Boat Inventory (home set) and no zone window",
+    "Sample scan with Store ticked saves photos [{..., sample: true}] in Mongo, and the tour checkbox still shows and the tour runs afterwards",
+    "Continue with Welcome... closes the note, saves find=yes and moves to the next question"
+  ]
+}
