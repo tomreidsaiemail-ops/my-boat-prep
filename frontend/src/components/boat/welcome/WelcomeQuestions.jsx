@@ -4,8 +4,21 @@ import { glow } from "@/lib/glow";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const Bullets = ({ items, testId }) => <ul className="list-disc pl-5 text-sm text-[var(--ink)]" data-testid={testId}>{items.map((t) => <li key={t}>{t}</li>)}</ul>;
+// The yellow way into Boat Inventory: the always ticked Cutlery Drawer example (tour; not shown once the drawer has a photo of its own) and Make Home, and Open Boat Inventory.
+const TourDive = ({ tour, onDive, testId }) => (
+  <>
+    {tour && (
+      <label className="mbp-glow flex items-center gap-2 rounded-md px-2 py-2 text-sm font-bold" data-testid={`${testId}-tour`}>
+        <input type="checkbox" checked readOnly disabled className="h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid={`${testId}-tour-checkbox`} />
+        Help me get started with that Cutlery Drawer example
+      </label>
+    )}
+    <button type="button" className="btn-ghost mbp-glow h-11 justify-center gap-1.5" onClick={onDive} data-testid={`${testId}-dive-btn`}>
+      <Home className="h-4 w-4" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4" />
+    </button>
+  </>
+);
 // "I am interested" in finding things: what happens after Welcome, or skip the rest of Welcome and go straight to Boat Inventory.
-// tour: offer the (always ticked) Cutlery Drawer example tour; not shown once the Cutlery Drawer has a photo of its own.
 const FindNoteDialog = ({ open, onContinue, onDive, tour }) => (
   <Dialog open={open} onOpenChange={(o) => { if (!o) onContinue(); }}>
     <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" guard={false} data-testid="welcome-find-note">
@@ -24,15 +37,7 @@ const FindNoteDialog = ({ open, onContinue, onDive, tour }) => (
       <Bullets testId="welcome-find-note-setup" items={["Boat type, Make, Model and year of manufacture", "Give you a blank schematic that you can replace later",
         "Guide you through, opening the Galley zone and magic scanning a cutlery drawer with a sample cutlery drawer image that you can also replace later", "Help you find what you scanned"]} />
       <hr className="border-[var(--line)]" />
-      {tour && (
-        <label className="mbp-glow flex items-center gap-2 rounded-md px-2 py-2 text-sm font-bold" data-testid="welcome-find-note-tour">
-          <input type="checkbox" checked readOnly disabled className="h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="welcome-find-note-tour-checkbox" />
-          Help me get started with that Cutlery Drawer example
-        </label>
-      )}
-      <button type="button" className="btn-ghost mbp-glow h-11 justify-center gap-1.5" onClick={onDive} data-testid="welcome-find-note-dive-btn">
-        <Home className="h-4 w-4" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4" />
-      </button>
+      <TourDive tour={tour} onDive={onDive} testId="welcome-find-note" />
     </DialogContent>
   </Dialog>
 );
@@ -98,6 +103,8 @@ export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeH
   const next = questions.findIndex((q) => !answers[q.key]);
   const shown = next < 0 ? questions : questions.slice(0, next + 1);
   const rec = recommendations(questions, answers);
+  // Interested in finding things: the tutorials are just named for later, and Boat Inventory opens with the yellow Cutlery Drawer tour.
+  const find = rec.home?.[0] === "boatInventory";
   const [findNote, setFindNote] = useState(null);
   return (
     <section className="flex flex-col gap-3" data-testid="welcome-questions">
@@ -109,16 +116,22 @@ export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeH
       {(rec.tutorials.length > 0 || rec.home) && (
         <div className="flex flex-col gap-2 rounded-md border-[1.5px] border-emerald-600 bg-white p-3" data-testid="welcome-recommend">
           <p className="text-sm font-extrabold uppercase tracking-wide">Recommended for you</p>
-          {rec.tutorials.length > 0 && <>
+          {rec.tutorials.length > 0 && (find ? <>
+            <p className="text-sm">Model Vessel tutorials to take later</p>
+            <ul className="list-disc pl-5 text-sm font-bold" data-testid="welcome-recommend-tutorials">{rec.tutorials.map((t) => (
+              <li key={t} title={MV + t} data-testid={`welcome-tutorial-${t.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{t}</li>
+            ))}</ul>
+          </> : <>
             <p className="text-sm">Model Vessel tutorials to take (tap one to switch to the Model Vessel and start it):</p>
             <ul className="list-disc pl-5 text-sm" data-testid="welcome-recommend-tutorials">{rec.tutorials.map((t) => (
               <li key={t} title={MV + t}><button type="button" onClick={() => onTutorial(t)} className="text-left font-bold text-[var(--navy)] underline underline-offset-2 hover:text-[var(--blue)]"
                 data-testid={`welcome-tutorial-${t.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{t}</button></li>
             ))}</ul>
-          </>}
-          {rec.home && (rec.home[0] === homeId
-            ? <p className="text-sm font-bold text-emerald-700" data-testid="welcome-recommend-home-done">{rec.home[1]} is your home list.</p>
-            : <button type="button" className="btn-solid h-11 justify-center" onClick={() => onMakeHome(rec.home[0])} data-testid="welcome-make-home-btn"><Home className="h-4 w-4" />Make {rec.home[1]} my home</button>)}
+          </>)}
+          {find ? <TourDive tour={tour} onDive={() => onMakeHome("boatInventory", true, tour)} testId="welcome-recommend" />
+            : rec.home && (rec.home[0] === homeId
+              ? <p className="text-sm font-bold text-emerald-700" data-testid="welcome-recommend-home-done">{rec.home[1]} is your home list.</p>
+              : <button type="button" className="btn-solid h-11 justify-center" onClick={() => onMakeHome(rec.home[0])} data-testid="welcome-make-home-btn"><Home className="h-4 w-4" />Make {rec.home[1]} my home</button>)}
         </div>
       )}
     </section>
