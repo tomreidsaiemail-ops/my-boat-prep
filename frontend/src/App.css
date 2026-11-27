@@ -19,6 +19,9 @@ body {
 body.admin-mode { background: #fecaca; }
 body.training-mode { background: #bbf7d0; }
 body.admin-mode.training-mode { background: #fed7aa; }
+body.master-mode, body.master-mode.admin-mode, body.master-mode.training-mode { background: #4c1d95; }
+/* The Model Skipper's pages sit on a pale lilac sheet, so the deep purple frames them and the text stays readable. */
+body.master-mode main { background: #f5f3ff; border-radius: 1rem; margin: 0.75rem auto; width: calc(100% - 1.5rem); }
 body.training-open { padding-bottom: max(25vh, 170px); }
 body.training-mini { padding-bottom: 56px; }
 body.training-finish { padding-bottom: max(50vh, 260px); }
