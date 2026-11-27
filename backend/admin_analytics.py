@@ -7,6 +7,7 @@ from auth import require_admin
 from usage import FEATURES
 from wizard_progress import training_magic_stats, tutorial_stats
 from marine import api_call_stats
+from welcome import interest_stats
 
 router = APIRouter(prefix="/api")
 DEFAULT_PRICING = {"input_per_m": 0.5, "output_per_m": 3.0, "currency": "USD"}
@@ -112,6 +113,7 @@ async def analytics(since: Optional[str] = None, yesterday: Optional[str] = None
         "tutorials": await tutorial_stats(),
         "training_magic": await training_magic_stats(),
         "api_calls": await api_call_stats(day_start(since), day_start(yesterday) if yesterday else day_before(since)[0]),
+        "welcome": await interest_stats(),
     }
 
 

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import { api, apiError } from "@/lib/api";
 import { todayStart, UsersTodayDialog, yesterdayStart } from "@/components/admin/UsersTodayDialog";
+import { WelcomeInterest } from "@/components/admin/WelcomeInterest";
 
 const REFRESH_MS = 30000;
 export const fmtTokens = (n = 0) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${n}`);
@@ -102,6 +103,7 @@ export default function AdminAnalytics() {
             <Tile label="Total Pro users" value={data.growth.pro} sub="paid or promo Pro accounts" testId="tile-pro" />
             <Tile label="Pro users this month" value={data.growth.pro_month} testId="tile-pro-month" />
           </Section>
+          <WelcomeInterest stats={data.welcome} />
           <Section title="Compute & token economics" testId="analytics-compute">
             <Tile label="Compute all-time" value={fmtTokens(data.compute.all.tokens)} sub={`${fmtCost(data.compute.all.cost, cur)} · ${plural(data.compute.all.uses, "AI call")}`} testId="tile-compute-all" />
             <Tile label="Compute this month" value={fmtTokens(data.compute.month.tokens)} sub={`${fmtCost(data.compute.month.cost, cur)} · ${plural(data.compute.month.uses, "AI call")}`} testId="tile-compute-month" />

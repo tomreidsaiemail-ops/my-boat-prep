@@ -4,10 +4,10 @@ import re
 from datetime import datetime, timezone
 from typing import Dict, Literal, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from auth import get_current_user
+from auth import get_current_user, require_admin
 from db import db
 from model_vessel import MODEL_BOAT_ID, ensure_model_vessel
 from twofa import behaves_first
@@ -156,7 +156,10 @@ class WelcomeIn(BaseModel):
 
 @router.put("/welcome")
 async def save_welcome(p: WelcomeIn, user: dict = Depends(get_current_user)):
-    sets = {f"welcome.answers.{k}": v for k, v in (p.answers or {}).items() if re.fullmatch(r"[a-z0-9_]{1,20}", k)}
+    now = datetime.now(timezone.utc).isoformat()
+    keys = [k for k in (p.answers or {}) if re.fullmatch(r"[a-z0-9_]{1,20}", k)]
+    sets = {f"welcome.answers.{k}": p.answers[k] for k in keys}
+    sets.update({f"welcome.answered_at.{k}": now for k in keys})
     if p.mv_ack is not None:
         sets["welcome.mv_ack"] = p.mv_ack
     if p.section is not None:
@@ -171,8 +174,44 @@ async def save_welcome(p: WelcomeIn, user: dict = Depends(get_current_user)):
 @router.post("/welcome/restart")
 async def restart_welcome(user: dict = Depends(get_current_user)):
     """Help > Welcome > Go through Welcome again: clears the answers, the Model Vessel tick and the remembered place."""
-    await db.users.update_one({"user_id": user["user_id"]}, {"$unset": {"welcome.answers": "", "welcome.mv_ack": "", "welcome.section": ""}})
+    await db.users.update_one({"user_id": user["user_id"]}, {"$unset": {"welcome.answers": "", "welcome.answered_at": "", "welcome.mv_ack": "", "welcome.section": ""}})
     return {"ok": True}
+
+
+def _all_yes(answers: dict, keys: list) -> bool:
+    return bool(keys) and all(answers.get(k) == "yes" for k in keys)
+
+
+async def interest_stats() -> dict:
+    """Admin analytics: how many skippers ticked interested / not interested on each Welcome question, and interested in everything."""
+    qs = questions(await _lines(LIST_NAME))
+    keys = [q["key"] for q in qs]
+    counts = {k: {"yes": 0, "no": 0} for k in keys}
+    everything = 0
+    async for u in db.users.find({"welcome.answers": {"$exists": True}}, {"_id": 0, "welcome.answers": 1}):
+        a = (u.get("welcome") or {}).get("answers") or {}
+        for k in keys:
+            if a.get(k) in ("yes", "no"):
+                counts[k][a[k]] += 1
+        everything += _all_yes(a, keys)
+    return {"questions": [{"key": q["key"], "text": q["text"], **counts[q["key"]]} for q in qs], "everything": everything}
+
+
+@router.get("/admin/welcome-interest")
+async def welcome_interest_users(key: str = Query(pattern=r"^[a-z0-9_]{1,20}$|^everything$"), answer: Literal["yes", "no"] = "yes", _: dict = Depends(require_admin)):
+    """The first 100 skippers to tick interested (or not) on one question, earliest first; 'everything' = interested in every question."""
+    keys = [q["key"] for q in questions(await _lines(LIST_NAME))]
+    match = {f"welcome.answers.{k}": "yes" for k in keys} if key == "everything" else {f"welcome.answers.{key}": answer}
+    if not match:
+        return {"total": 0, "users": []}
+    rows = []
+    async for u in db.users.find(match, {"_id": 0, "name": 1, "email": 1, "welcome.answers": 1, "welcome.answered_at": 1}):
+        w = u.get("welcome") or {}
+        at = w.get("answered_at") or {}
+        when = max((at.get(k) or "" for k in keys), default="") if key == "everything" else at.get(key) or ""
+        rows.append({"name": u.get("name") or "", "email": u.get("email") or "", "at": when or None, "everything": _all_yes(w.get("answers") or {}, keys)})
+    rows.sort(key=lambda r: (r["at"] is None, r["at"] or ""))
+    return {"total": len(rows), "users": rows[:100]}
 
 
 async def seed_welcome():
