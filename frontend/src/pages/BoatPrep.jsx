@@ -150,6 +150,7 @@ import { shoreRoute } from "@/lib/tripStops";
 import { weighUp } from "@/lib/weights";
 import useLogFolders from "@/components/boat/shipslog/useLogFolders";
 import { ShipsLogPanel } from "@/components/boat/shipslog/ShipsLogPanel";
+import { isModelSkipper, NOT_FOR_MODEL_SKIPPER } from "@/lib/modelSkipper";
 import { LogEventTime } from "@/components/boat/shipslog/LogEventTime";
 import { eventAt, eventError, loggedAt, logWhen, stampLog, toLocalInput } from "@/lib/logTime";
 import { ExpandAllButton } from "@/components/boat/shipslog/ClampText";
@@ -496,6 +497,9 @@ export default function BoatPrep({ boatId, boats }) {
   const switchToModel = () => { restartWalkthrough(user.user_id, modelAsk.key); setModelAsk(null); boats.select(modelBoat.key); };
   const batchHelp = helpPanels.find((p) => p.name.toLowerCase().replace(/\s+/g, " ") === "admin - help panel - batch magic scan button")?.items;
   const hiddenLists = crew ? crewHidden : state.list_hidden || [];
+  // modelskipper@myboatprep.com: no Welcome list, and Help > Welcome / Model Vessel say they're not available.
+  const masterSkipper = isModelSkipper(user);
+  const notForMaster = () => toast.error(NOT_FOR_MODEL_SKIPPER);
   const showOwnerLists = (ids, show) => mutate((s) => ({ ...s, list_hidden: show ? (s.list_hidden || []).filter((id) => !ids.includes(id)) : [...new Set([...(s.list_hidden || []), ...ids])] }));
   const showLists = crew ? showCrewLists : showOwnerLists;
   const linkList = (id, category) => mutate((s) => ({ ...s, registry: s.registry.map((l) => (l.id === id ? { ...l, category } : l)) }));
@@ -584,6 +588,8 @@ export default function BoatPrep({ boatId, boats }) {
   const ready = !!(boat.vessel.trim() && boat.skipper.trim() && boat.callsign.trim());
   // The house button opens the boat's chosen home list (Boat Inventory until the skipper picks another).
   const homeList = allLists.find((l) => l.id === boat.home_list) || allLists.find((l) => l.id === "boatInventory") || { id: "boatInventory", name: "Boat Inventory" };
+  // The Model Skipper never sees Welcome: their home list instead (Boat Inventory if that is Welcome).
+  useEffect(() => { if (masterSkipper && active.id === "welcome") setActiveId(homeList.id === "welcome" ? INVENTORY_LIST.id : homeList.id); }, [masterSkipper, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const setHome = () => {
     if (homeList.id === active.id) { toast.info(`${active.name} is already your home list`); return; }
     changeBoatField("home_list", active.id);
@@ -1210,7 +1216,7 @@ export default function BoatPrep({ boatId, boats }) {
       const server = mineRes?.data?.boats?.find((x) => boatKey(x) === boats.current.key);
       // Existing skippers without a zone map and with boat details missing: the Zone Map Set Up Wizard at every sign-in until they have one.
       const setup = data.skipper && mine && !fresh && !!mineRes && !(server?.zone_maps || []).length && ["vessel", "make", "model", "year_built"].some((k) => !String(b[k] || "").trim());
-      if (!data.auto) { if (setup) setSetupOpen(true); return; }
+      if (!data.auto || masterSkipper) { if (setup) setSetupOpen(true); return; }
       const own = boats.boats.find((b) => !b.crew && !b.model);
       if ((crew || boats.current.model) && own && !go) { sessionStorage.setItem("mbp_welcome_go", "1"); boats.select(own.key); return; }
       if (!crew && !boats.current.model && !data.home_set) { changeBoatField("home_list", "welcome"); api.put("/welcome", { home_set: true }).catch(() => {}); }
@@ -1450,7 +1456,7 @@ export default function BoatPrep({ boatId, boats }) {
     <ModelWalkthroughConfirm open={!!modelAsk} title={modelAsk?.title} from={boats.current.vessel} onConfirm={switchToModel} onClose={() => setModelAsk(null)} />
     <main className="relative mx-auto flex max-w-xl flex-col gap-4 px-4 pb-16 pt-5" data-testid="boat-prep-app">
       {!user.is_admin && <BoatWatermark boat={boats.current} />}
-      <Header welcome={welcomeMenu} listTools={active.id === "welcome" ? undefined : { reset: () => reset("bottom"), exportCurrent: () => exportLists(true, "bottom"), exportAll: () => exportLists(false, "bottom"), excel: () => setDialog({ type: "excel" }), locked: !premium }} helpPanels={helpPanels} onModelWalkthrough={boats.boats.some((b) => !b.crew) ? startWalkthrough : undefined} wizards={modelBoat ? [...wizards, { ...TRIP_GUIDE, done: tg.stage === "done" }] : wizards} gps={gps} broadcast={broadcast} broadcastSent={tr?.last} online={online} pending={pending} onGoOffline={goOffline} onGoOnline={goOnline} tripDate={tripDate} onDateChange={setTripDate} onOpenFaq={openFaq} onBartender={crew || notFor("provision") ? undefined : openBartender} onFish={openFish}
+      <Header welcome={masterSkipper ? { open: notForMaster, restart: notForMaster } : welcomeMenu} listTools={active.id === "welcome" ? undefined : { reset: () => reset("bottom"), exportCurrent: () => exportLists(true, "bottom"), exportAll: () => exportLists(false, "bottom"), excel: () => setDialog({ type: "excel" }), locked: !premium }} helpPanels={helpPanels} onModelWalkthrough={masterSkipper ? notForMaster : boats.boats.some((b) => !b.crew) ? startWalkthrough : undefined} wizards={modelBoat ? [...wizards, { ...TRIP_GUIDE, done: tg.stage === "done" }] : wizards} gps={gps} broadcast={broadcast} broadcastSent={tr?.last} online={online} pending={pending} onGoOffline={goOffline} onGoOnline={goOnline} tripDate={tripDate} onDateChange={setTripDate} onOpenFaq={openFaq} onBartender={crew || notFor("provision") ? undefined : openBartender} onFish={openFish}
         onShopScan={!crew || crewPro ? () => openStores("shopScan") : undefined} onSyncStores={syncOn && (!crew || crewPro) ? () => openStores("syncStores") : undefined}
         onBuilder={crew ? undefined : () => guard() && setDialog({ type: "builder" })}
         onImport={crew ? undefined : () => guard() && setDialog({ type: "import" })}
@@ -1486,7 +1492,7 @@ export default function BoatPrep({ boatId, boats }) {
       <ChecklistPeek peek={peek} list={peek ? state.data[peek.id] || [] : []} onToggle={peekToggle} onClose={() => setPeek(null)} />
       {/* Reset and Export live at the bottom; the "still loading" warning stays up here where the skipper is. */}
       <ValidationBar show={warn === "top" && !ready} testId="top-validation-bar" />
-      <ListSelector sections={dropdownSections(org, INVENTORY_LIST.id, hiddenLists, active.id)} activeColours={org.byId[active.id]?.colours} activeId={active.id} onChange={setActiveId} onCreate={openCreate} onClone={ownerOnly(askClone)} onRename={ownerOnly(askRename)} homeId={homeList.id} onSetHome={crew ? undefined : setHome} updatedIds={updatedIds} />
+      <ListSelector sections={dropdownSections(org, INVENTORY_LIST.id, masterSkipper ? [...hiddenLists, "welcome"] : hiddenLists, active.id)} activeColours={org.byId[active.id]?.colours} activeId={active.id} onChange={setActiveId} onCreate={openCreate} onClone={ownerOnly(askClone)} onRename={ownerOnly(askRename)} homeId={homeList.id} onSetHome={crew ? undefined : setHome} updatedIds={updatedIds} />
       {EMERGENCY[active.id] && !distressDone[active.id] && (shoreAlert.canRaise(active.id) || distress.canSend(active.id) || distressSms.canSend(active.id)) && (
         <DistressConfirm kind={active.id} onIgnore={() => setDistressDone((d) => ({ ...d, [active.id]: true }))}
           onConfirm={() => { shoreAlert.raise(active.id); distress.opened(active.id); distressSms.opened(active.id); setDistressDone((d) => ({ ...d, [active.id]: true })); }} />

@@ -1,16 +1,14 @@
 import { useEffect } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-
-// The account that keeps the master Model Vessel every skipper's copy comes from.
-const MODEL_SKIPPER = "modelskipper@myboatprep.com";
+import { isModelSkipper } from "@/lib/modelSkipper";
 
 // Signed in as admin: a red page and a strip on every screen, so admin edits are never made by accident.
 // Signed in as the Model Skipper: a deep purple page and strip, as changes reach every skipper's Model Vessel.
 export const AdminModeStrip = () => {
   const { user } = useAuth();
   const on = !!user?.is_admin;
-  const master = (user?.email || "").trim().toLowerCase() === MODEL_SKIPPER;
+  const master = isModelSkipper(user);
   useEffect(() => {
     document.body.classList.toggle("admin-mode", on);
     document.body.classList.toggle("master-mode", master);
