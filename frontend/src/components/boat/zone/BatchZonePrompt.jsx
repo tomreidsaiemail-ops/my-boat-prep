@@ -7,7 +7,7 @@ import { ZONE_COLOURS } from "@/lib/zoneColours";
 import { isMainZone } from "@/lib/zoneGroups";
 
 // No Galley yet: offered anyway, and made with its usual cupboards when picked.
-const GALLEY = { label: "Galley", colour: "Orange", fresh: true };
+export const GALLEY = { label: "Galley", colour: "Orange", fresh: true };
 // Main Zones (always open, just the Zone Map's Add main five: Galley, Saloon, Cockpit, Nav station, Transom), then folded
 // Cabins, Heads and Engines (plurals too, e.g. "Heads Aft"), then any other zone (Mast Base, Fore Deck...).
 const isMain = (z) => isMainZone(z.label);

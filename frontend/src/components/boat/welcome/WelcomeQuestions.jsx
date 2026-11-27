@@ -5,25 +5,32 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 const Bullets = ({ items, testId }) => <ul className="list-disc pl-5 text-sm text-[var(--ink)]" data-testid={testId}>{items.map((t) => <li key={t}>{t}</li>)}</ul>;
 // "I am interested" in finding things: what happens after Welcome, or skip the rest of Welcome and go straight to Boat Inventory.
-const FindNoteDialog = ({ open, onContinue, onDive }) => (
+// tour: offer the (always ticked) Cutlery Drawer example tour; not shown once the Cutlery Drawer has a photo of its own.
+const FindNoteDialog = ({ open, onContinue, onDive, tour }) => (
   <Dialog open={open} onOpenChange={(o) => { if (!o) onContinue(); }}>
     <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" guard={false} data-testid="welcome-find-note">
       <DialogHeader>
         <DialogTitle className="font-display text-lg font-extrabold text-[var(--navy)]">Finding things on your boat</DialogTitle>
-        <DialogDescription className="text-sm text-[var(--ink)]">At the end of the Welcome page, My Boat Prep will</DialogDescription>
+        <DialogDescription className="text-sm text-[var(--ink)]">At the end of Welcome, My Boat Prep will</DialogDescription>
       </DialogHeader>
-      <Bullets testId="welcome-find-note-steps" items={["open the Boat Inventory panel", "guide you through creating your zones like Cockpit and Galley", "help you create your first cupboard", "help you create a box or a folder in that cupboard."]} />
+      <Bullets testId="welcome-find-note-steps" items={["open Boat Inventory, and set it \"Home\"", "guide you through a magic scan", "help you find what you scanned"]} />
       <button type="button" className="btn-solid h-11 justify-center" onClick={onContinue} data-testid="welcome-find-note-continue-btn">Continue with Welcome...</button>
       <hr className="border-[var(--line)]" />
       <p className="text-sm font-bold">I know how to</p>
       <Bullets testId="welcome-find-note-know" items={["get to the Welcome panel from the Help", "select the Welcome panel, and make it home."]} />
-      <p className="text-sm font-bold">I would like to dive straight into Boat Inventory.</p>
+      <p className="text-sm font-bold">I would like to dive straight into Boat Inventory and be guided through Magic Scanning.</p>
       <hr className="border-[var(--line)]" />
       <p className="text-sm font-bold">Note Boat Inventory set up will ask you for</p>
-      <Bullets testId="welcome-find-note-setup" items={["Boat type, Make, Model and year of manufacture", "Present you with zone map overview schematics", "If they are no good, just upload your own later", "No issues, if you use the blank schematic"]} />
-      <p className="text-xs text-[var(--muted)]">(just drag and drop the Galley and a couple of other zones like Saloon onto it, that will get you started)</p>
+      <Bullets testId="welcome-find-note-setup" items={["Boat type, Make, Model and year of manufacture", "Give you a blank schematic that you can replace later",
+        "Guide you through, opening the Galley zone and magic scanning a cutlery drawer with a sample cutlery drawer image that you can also replace later", "Help you find what you scanned"]} />
       <hr className="border-[var(--line)]" />
-      <button type="button" className="btn-ghost h-11 justify-center gap-1.5" onClick={onDive} data-testid="welcome-find-note-dive-btn">
+      {tour && (
+        <label className="mbp-glow flex items-center gap-2 rounded-md px-2 py-2 text-sm font-bold" data-testid="welcome-find-note-tour">
+          <input type="checkbox" checked readOnly disabled className="h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="welcome-find-note-tour-checkbox" />
+          Help me get started with that Cutlery Drawer example
+        </label>
+      )}
+      <button type="button" className="btn-ghost mbp-glow h-11 justify-center gap-1.5" onClick={onDive} data-testid="welcome-find-note-dive-btn">
         <Home className="h-4 w-4" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4" />
       </button>
     </DialogContent>
@@ -87,7 +94,7 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes }) => {
 };
 
 // The questions one at a time (the next shows once this one is answered), then what we recommend.
-export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial }) => {
+export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial, tour = false }) => {
   const next = questions.findIndex((q) => !answers[q.key]);
   const shown = next < 0 ? questions : questions.slice(0, next + 1);
   const rec = recommendations(questions, answers);
@@ -97,8 +104,8 @@ export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeH
       <p className="text-sm">My Boat Prep would like to know what you would like from it, so we don&apos;t clutter up your session with features you have no interest in. You can always turn them on later: when getting started, less is more.</p>
       {shown.map((q) => <Question key={q.key} q={q} answer={answers[q.key]} onAnswer={(v) => onAnswer(q.key, v)} focus={focus === q.key} onOpen={() => onOpen(q.key)}
         beforeYes={q.key === "find" ? () => new Promise((done) => setFindNote(() => done)) : undefined} />)}
-      <FindNoteDialog open={!!findNote} onContinue={() => { findNote(); setFindNote(null); }}
-        onDive={() => { findNote(); setFindNote(null); onMakeHome("boatInventory", true); }} />
+      <FindNoteDialog open={!!findNote} tour={tour} onContinue={() => { findNote(); setFindNote(null); }}
+        onDive={() => { findNote(); setFindNote(null); onMakeHome("boatInventory", true, tour); }} />
       {(rec.tutorials.length > 0 || rec.home) && (
         <div className="flex flex-col gap-2 rounded-md border-[1.5px] border-emerald-600 bg-white p-3" data-testid="welcome-recommend">
           <p className="text-sm font-extrabold uppercase tracking-wide">Recommended for you</p>

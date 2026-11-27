@@ -73,7 +73,7 @@ import { FirstDetailsDialog } from "@/components/boat/welcome/FirstDetailsDialog
 import { glow } from "@/lib/glow";
 import { identityFull } from "@/components/boat/zone/CreateOverviewButton";
 import { InventorySearchDialog } from "@/components/boat/InventorySearchDialog";
-import { findWords, useFindGuide } from "@/lib/findGuide";
+import { findWords, ownCutleryPhoto, startGalleyTour, useFindGuide } from "@/lib/findGuide";
 import { TransferStartDialog } from "@/components/boat/transfer/TransferStartDialog";
 import { TransferWizard } from "@/components/boat/transfer/TransferWizard";
 import { TransferPanel } from "@/components/boat/transfer/TransferPanel";
@@ -480,6 +480,7 @@ export default function BoatPrep({ boatId, boats }) {
     if (boats.current.key !== modelBoat.key) boats.select(modelBoat.key);
   };
   const [setupOpen, setSetupOpen] = useState(false);
+  const [tourAfterSetup, setTourAfterSetup] = useState(false);
   const [maydaySetup, setMaydaySetup] = useState(false);
   const [zoneTip, setZoneTip] = useState(false);
   const [goList, setGoList] = useState(null);
@@ -1596,12 +1597,17 @@ export default function BoatPrep({ boatId, boats }) {
         <>
           {active.id === "welcome" && <WelcomeScreen key={welcomeRun} online={online} welcomeHome={homeList.id === "welcome"} homeId={homeList.id} homeName={homeList.name}
             mayday={crew ? undefined : { ready: radioReady, onSetup: () => setMaydaySetup(true) }}
-            onMakeHome={crew ? () => toast.info("Only the skipper can change the home list") : (id, open = false) => {
+            onMakeHome={crew ? () => toast.info("Only the skipper can change the home list") : (id, open = false, tour = false) => {
               changeBoatField("home_list", id); toast.success("Home list changed");
               if (open) pickList(id); // "Make Home, and Open Boat Inventory": straight there, set up first if needed
-              if (id === "boatInventory" && !boats.current.model && !identityFull(boat)) setSetupOpen(true);
+              const setup = id === "boatInventory" && !boats.current.model && !identityFull(boat);
+              // With the Cutlery Drawer example: the Galley tour starts once Set Up is done (or straight away).
+              setTourAfterSetup(tour && setup);
+              if (setup) setSetupOpen(true);
+              else if (tour) setTimeout(startGalleyTour, 500);
               else if (!open) setGoList({ id, name: allLists.find((l) => l.id === id)?.name || "that list" });
             }}
+            tour={!crew && !ownCutleryPhoto(areas)}
             onTutorial={launchTutorial}
             onSwitchModel={boats.boats.some((b) => b.model) && !boats.current.model ? () => boats.select(boats.boats.find((b) => b.model).key) : undefined} />}
           {active.id !== "welcome" && !isTripList(active) && checks}
@@ -1631,8 +1637,12 @@ export default function BoatPrep({ boatId, boats }) {
         <PublishTemplateBar list={active} items={items} template={templates[active.id]} online={online} onPublish={publishTemplate} />
       )}
       {maydaySetup && <MaydaySetupDialog boat={boat} lines={(state.data.mayDay || []).map((i) => ({ text: labelFor(i), dynamic: i.dynamic || "", label: i.label || "" }))} ready={radioReady} onChange={changeBoatField} onClose={() => setMaydaySetup(false)} />}
-      {setupOpen && <InventorySetupWizard open onClose={() => setSetupOpen(false)} boat={boats.current} details={boat} online={online} onField={changeBoatField} onZoneDefaults={setupZoneDefaults}
-        onMaps={(maps) => boats.patch(boats.current.key, { zone_maps: maps })} onInventory={(mapId) => { setSetupOpen(false); setActiveId("boatInventory"); setTimeout(() => window.dispatchEvent(new CustomEvent("mbp:show-zone-map", { detail: { mapId } })), 400); setTimeout(() => setZoneTip(mapId || true), 1400); }} />}
+      {setupOpen && <InventorySetupWizard open onClose={() => { setSetupOpen(false); if (tourAfterSetup) { setTourAfterSetup(false); setActiveId("boatInventory"); setTimeout(startGalleyTour, 500); } }} boat={boats.current} details={boat} online={online} onField={changeBoatField} onZoneDefaults={setupZoneDefaults}
+        onMaps={(maps) => boats.patch(boats.current.key, { zone_maps: maps })} onInventory={(mapId) => {
+          setSetupOpen(false); setActiveId("boatInventory");
+          if (tourAfterSetup) { setTourAfterSetup(false); setTimeout(startGalleyTour, 600); return; }
+          setTimeout(() => window.dispatchEvent(new CustomEvent("mbp:show-zone-map", { detail: { mapId } })), 400); setTimeout(() => setZoneTip(mapId || true), 1400);
+        }} />}
       <ZoneTipDialog open={!!zoneTip} onClose={() => { glowFirstZone(zoneTip); setZoneTip(false); }} />
       <GoListDialog list={goList} onGo={() => { setActiveId(goList.id); setGoList(null); window.scrollTo({ top: 0, behavior: "smooth" }); }} onStay={() => setGoList(null)} />
       {firstPrompt && <FirstDetailsDialog boat={boat} onContinue={firstDone} />}

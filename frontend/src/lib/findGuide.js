@@ -31,3 +31,9 @@ export const findWords = (boat, areas) => {
   if (photos > 1) return [];
   return WORDS.filter((w) => areas.some((a) => (a.items || []).some((i) => !i.removed && hasWord(w, i.name))));
 };
+
+// Welcome's 'Help me get started with that Cutlery Drawer example': Boat Inventory opens the Galley (made if missing) for the sample Magic Scan tour.
+export const GALLEY_TOUR = "mbp:galley-tour";
+export const startGalleyTour = () => { sessionStorage.setItem(GALLEY_TOUR, "1"); window.dispatchEvent(new Event(GALLEY_TOUR)); };
+// A Cutlery Drawer with a photo of its own (not the stored sample): past the new skipper tour.
+export const ownCutleryPhoto = (areas) => areas.some((a) => !a.parent_id && /^cutlery drawer$/i.test(String(a.name || "").trim()) && areaPhotos(a).some((p) => !p.sample));

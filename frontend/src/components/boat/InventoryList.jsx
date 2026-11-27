@@ -31,7 +31,8 @@ import { QrScanDialog } from "@/components/boat/inventory/QrScanDialog";
 import { clearQr, pendingQr, qrBoatKey } from "@/lib/qrScan";
 import { applyQr } from "@/lib/qrStock";
 import { useAuth } from "@/context/AuthContext";
-import { useFindGuide } from "@/lib/findGuide";
+import { useFindGuide, GALLEY_TOUR } from "@/lib/findGuide";
+import { GALLEY } from "@/components/boat/zone/BatchZonePrompt";
 import useAdminLists from "@/hooks/useAdminLists";
 import { useFeature } from "@/lib/features";
 import { HelpDialog } from "@/components/boat/HelpMenu";
@@ -142,9 +143,9 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
     try { const blobs = await Promise.all(areaPhotos(a).map((p) => api.get(areaPhotoUrl(boat, p), { responseType: "blob", timeout: 30000 }).then((r) => r.data))); await runScan(a, blobs, true); }
     catch (err) { setScanning(null); toast.error(apiError(err, "Couldn't load the photos")); }
   };
-  const storePhotos = async (pairs) => {
+  const storePhotos = async (pairs, sample = false) => {
     for (const [id, blob] of pairs) {
-      try { const photo = await uploadAreaPhoto(boat, blob); setArea(id, (x) => withPhotos(x, [...areaPhotos(x), photo])); }
+      try { const photo = await uploadAreaPhoto(boat, blob); setArea(id, (x) => withPhotos(x, [...areaPhotos(x), sample ? { ...photo, sample: true } : photo])); }
       catch (err) { toast.error(apiError(err, "Couldn't store the cupboard picture")); }
     }
   };
@@ -153,7 +154,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
     if (scanGuide) findTo("done");
     setArea(area.id, (x) => ({ ...x, items: applyQr(x.items || [], list, mode === "add" ? "add" : "replace") }));
     setScan(null);
-    if (keepPhoto) storePhotos([[area.id, blob]]);
+    if (keepPhoto) storePhotos([[area.id, blob]], !!scan.sample);
     // During the new skipper guide the toast would cover the yellow Done button.
     if (scanGuide) return;
     toast.success(mode === "add" ? `${list.length} ${list.length === 1 ? "item" : "items"} added to ${area.name}` : `${area.name} now lists ${list.length} ${list.length === 1 ? "item" : "items"}`);
@@ -419,7 +420,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
     if (readOnly || !boat || boat.owner_id || searchFocus) return;
     const galley = same(zone.label || "", "Galley");
     const inZone = (a) => zoneKey(a) === zone.colour || zoneKey(areas.find((p) => p.id === a.parent_id) || {}) === zone.colour;
-    const bare = galley && !zonePhotos(boat, zone).length && !areas.some((a) => areaPhotos(a).length && inZone(a));
+    const bare = galley && (zone.tour || (!zonePhotos(boat, zone).length && !areas.some((a) => areaPhotos(a).length && inZone(a))));
     if (!bare && localStorage.getItem(helpKey)) return;
     localStorage.setItem(helpKey, "1");
     if (!galley) { setZoneHelp({ kind: "other" }); return; }
@@ -442,6 +443,20 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
   };
   // The sample scan saved: once its zone window closes, the guide moves on to Search.
   useEffect(() => { if (findStage === "done" && !zone) findTo("search"); }, [findStage, zone]); // eslint-disable-line react-hooks/exhaustive-deps
+  // From Welcome: the Galley zone window (the Galley made like Batch Magic Scan's if the boat has none) with its yellow Cutlery Drawer help.
+  const tourRef = useRef(null);
+  tourRef.current = () => {
+    sessionStorage.removeItem(GALLEY_TOUR);
+    if (readOnly || !boat || boat.owner_id) return;
+    const z = promptZones.find((x) => same(x.label, "Galley")) || GALLEY;
+    setZone({ label: z.label, colour: z.colour, tour: true });
+  };
+  useEffect(() => {
+    if (loaded && sessionStorage.getItem(GALLEY_TOUR)) tourRef.current();
+    const go = () => tourRef.current();
+    window.addEventListener(GALLEY_TOUR, go);
+    return () => window.removeEventListener(GALLEY_TOUR, go);
+  }, [loaded, boat?.key]);
   const [qrArea, setQrArea] = useState(null);
   useEffect(() => {
     const qr = pendingQr();
