@@ -57,7 +57,7 @@ export const ConfirmPopup = ({ i, mid, home, name, noName, onConfirm, onIgnore }
 // A pin tapped on the draft map, shown at the pin: rename it, pick how its leg arrives, delete it or add a stop after it.
 // type / setType: the arriving type of the leg ending at this pin (none for the departing point).
 export const PointPopup = ({ j, last, name, setName, pos, type, setType, onDelete, onAddAfter, onClose, busy }) => (
-  <div className="flex w-[min(260px,calc(100vw-56px))] flex-col gap-1.5 rounded-lg border-2 border-[var(--navy)] bg-white p-2 shadow-lg" data-testid="quick-plan-point-panel">
+  <div className="flex max-h-[calc(48dvh-8px)] w-[min(260px,calc(100vw-56px))] flex-col gap-1.5 overflow-y-auto rounded-lg border-2 border-[var(--navy)] bg-white p-2 shadow-lg" data-testid="quick-plan-point-panel">
     <div className="flex items-center justify-between gap-1">
       <label className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--muted)]" htmlFor="quick-plan-point-name" data-testid="quick-plan-point-title">
         {j === 0 ? "Departing point" : j === last ? `Point ${j + 1} (End of Trip)` : `Point ${j + 1}`}
@@ -67,7 +67,7 @@ export const PointPopup = ({ j, last, name, setName, pos, type, setType, onDelet
     <input id="quick-plan-point-name" className="field-input h-10 min-h-0 text-sm" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} data-testid="quick-plan-point-name-input" />
     <PointPosition pos={pos} testId="quick-plan-point-position" />
     {j > 0 && (
-      <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="Arriving at Destination Type" data-testid="quick-plan-point-type">
+      <div className={`grid ${j === last ? "grid-cols-4" : "grid-cols-5"} gap-1`} role="radiogroup" aria-label="Arriving at Destination Type" data-testid="quick-plan-point-type">
         {(j === last ? END_TYPES : ARRIVE_TYPES).map(({ key, label, Icon }) => (
           <button key={key} type="button" role="radio" aria-checked={type === key} aria-label={label} title={label} onClick={() => setType(key)}
             className={`flex h-12 flex-col items-center justify-center gap-0.5 rounded-md border-2 border-[var(--navy)] text-[10px] font-bold leading-none [transition:background-color_.15s,color_.15s] ${type === key ? "bg-[var(--navy)] text-white" : "bg-white text-[var(--navy)]"}`}

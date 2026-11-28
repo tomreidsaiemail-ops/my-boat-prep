@@ -1,0 +1,29 @@
+{
+  "summary": "Tested only the frontend (Playwright, cookie session_token=test_session_pro_1, boat TEST_Kia Ora, Trip Planning list, 3-stop route: Off Kurakura Point / Te Moana-o-Raukawa / Cook Strait / Off Fishermans Rock). ROUTE MAP: tapping a stop row or its pin opens stops-map-point-popup. Its title, status lines (eta/due) and both formats are correct for all 3 stops (e.g. 41°28.349′S 174°20.193′E and -41.47249, 174.33655, which match the DB pos). Copy shows the toast 'Copied <text>', and the clipboard holds the exact text in both formats. Closing with Escape, X or a tap outside leaves the trip-view-dialog open. The inline stops-map-stop-<i>-details still show afterwards, with wording the same as the pop up. Tapping the same stop again hides the details and opens no pop up. Tapping another stop or pin opens that stop's pop up. A stop with no pin (simulated by changing a GET response, with all writes blocked) shows 'No' pin in the list and 'No pin on the map yet.' in the pop up, with no Copy buttons. QUICK DRAFT PLAN: tapping a pin opens quick-plan-point-panel with both formats, which match the pin. Dragging a pin updates them (-41.47249 to -41.50341). Both Copy buttons work and the panel stays open. Name edit, the arrival type buttons, Add a stop after this and Delete are present and work. The departing point has no type buttons. The edits were cancelled and the DB positions were left unchanged. MOBILE 390x844: the Route Map pop up fits (366x222) and its Copy buttons are tappable. One regression: on the Quick Draft panel for a MIDDLE stop, 'Delete this point' is clipped and can't be tapped.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "QuickPlanPanels PointPopup inside StopsMap MapPopup (mobile 390x844)", "issue": "For a middle stop (5 arrival types in 2 rows), the panel is now 432px tall because of the new 'Latitude and longitude' block. The map box (h-[48dvh]) is only 405px tall with overflow-hidden. MapPopup clamps top to 4px, so the panel runs past the bottom edge (bottom 686 vs map bottom 654). 'Delete this point' is clipped: elementFromPoint at its centre hits quick-plan-dialog, so it can't be tapped. Panels for the first and last stops (326px and 380px) still fit.", "selector": "[data-testid='quick-plan-point-delete-btn']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Quick Draft Plan point panel", "issues": ["The panel opens over the pin it belongs to (desktop and mobile), so the pin can't be seen or dragged while the panel is open. The taller panel makes this more likely. This was already like this before the change.", "In the 260px panel the degrees and minutes text wraps onto 2 lines (41°28.349′S / 174°20.193′E). It is readable but could be more compact."]},
+      {"screen": "Route Map", "issues": ["The map opens zoomed out to all of NZ because the shore-contact boat marker (Auckland) is fitted into view together with the Wellington pins. This was already like this before the change and is unrelated to the new pop up."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix the mobile clipping of the Quick Draft point panel for middle stops. Options: give the PointPopup a max-height with overflow-y-auto; make the 5 arrival types a single row (grid-cols-5); make the PointPosition block more compact in the panel (icon-only Copy, smaller padding); or let MapPopup grow beyond the map box. Then check on 390x844 that 'Delete this point' and 'Add a stop after this' can be tapped for a middle stop."
+  ],
+  "critical_code_review_comments": [
+    "MapPopup (StopsMap.jsx) only clamps top to max(4, bh-4-h). When the popup is taller than the map it overflows and is clipped by overflow-hidden, with no scroll. Any taller panel content will hit this.",
+    "PointPosition copy(): navigator.clipboard needs a secure context, which is fine on https. The fallback shows an error toast and suggests press-and-hold, and the text uses select-all, which is good.",
+    "StopsMap toggle(): tapping the pin of an already picked stop turns it off (no pop up, details hidden). This is consistent with the 'tap the same stop again' rule."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "~94% (all requested Route Map checks pass; Quick Draft passes on desktop; 1 mobile clipping bug)"},
+  "seed_data_creation": "None. The Quick Draft edits (TEST_Renamed, anchor type, drag) were cancelled or discarded, and the DB start_pos/dest_pos were checked afterwards and are unchanged. The no-pin check only changed the GET response in the browser, and all non-GET /api requests were blocked during it. The UI list selector was switched to Trip Planning (routeHazards) for testing.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Cookie session_token=test_session_pro_1. Wait for trip-finish-cancel-btn (~5s after load) and click it. Then switch the list: click list-selector, focus list-option-routeHazards and press Enter. route-view-btn opens trip-view-dialog. Click trip-view-map-tab; route-map-warning-ok-btn may appear the first time. Pins are '[data-testid=stops-map-canvas] .leaflet-marker-icon[title]'. quick-plan-btn opens the Edit Draft Plan. Cancel then 'Discard changes' throws edits away. For a no-pin stop, use page.route to rewrite the dest_pos of -41.07523 to null and abort non-GET requests. Expected positions: stop1 -41.19828,174.21295 (41°11.897′S 174°12.777′E); stop2 -41.47249,174.33655 (41°28.349′S 174°20.193′E); stop3 -41.07523,174.62219 (41°04.514′S 174°37.331′E)."
+}
