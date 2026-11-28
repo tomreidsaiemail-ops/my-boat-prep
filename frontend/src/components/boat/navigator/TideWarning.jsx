@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
-export const TIDE_WARNING = "Tides are provided by WorldTides, and are inaccurate, and are not for navigation. Check official tide tables.";
+export const TIDE_WARNING = "Tides are provided by WorldTides, and may not be accurate in all areas, and are not recommended for navigation. Check official local tide tables.";
 export const localDay = () => new Date().toLocaleDateString("en-CA");
 
 // Shown before any tides each day; ticking it hides it until tomorrow and notes it in the Ship's Log.
