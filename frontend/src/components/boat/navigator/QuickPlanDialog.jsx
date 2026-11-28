@@ -272,7 +272,7 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
             <ConfirmPopup i={pending} mid={pending > 0 && pending < legs.length} home={homing && pending === 1} name={name} noName={noName} onConfirm={confirm}
               onIgnore={() => { asking.current = null; put(setPos(latest.current, pending, null)); setPending(null); setName(""); }} />
           ) } : idle && sel !== null && posOf(legs, sel) ? { pos: posOf(legs, sel), node: (
-            <PointPopup j={sel} last={legs.length} name={nameOf(legs, sel) || ""} setName={(v) => put(renamed(latest.current, sel, v))}
+            <PointPopup j={sel} last={legs.length} name={nameOf(legs, sel) || ""} setName={(v) => put(renamed(latest.current, sel, v))} pos={posOf(legs, sel)}
               type={sel > 0 ? legs[sel - 1].arrive_type : ""} setType={(t) => setType(sel, t)}
               onDelete={() => removePoint(sel)} onAddAfter={() => addAfter(sel)} onClose={() => setSel(null)} busy={busy > 0} />
           ) } : null} />}

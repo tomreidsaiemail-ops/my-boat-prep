@@ -1,5 +1,6 @@
 import { Check, Flag, Plus, RotateCcw, Trash2, X, Zap } from "lucide-react";
 import { ARRIVE_TYPES, END_TYPES } from "@/components/boat/navigator/ArriveType";
+import { PointPosition } from "@/components/boat/navigator/PointPosition";
 
 // Two warnings before a draft can replace an existing route.
 export const ReplaceWarning = ({ step, onYes, onNo, testId = "quick-plan-replace" }) => (
@@ -55,7 +56,7 @@ export const ConfirmPopup = ({ i, mid, home, name, noName, onConfirm, onIgnore }
 
 // A pin tapped on the draft map, shown at the pin: rename it, pick how its leg arrives, delete it or add a stop after it.
 // type / setType: the arriving type of the leg ending at this pin (none for the departing point).
-export const PointPopup = ({ j, last, name, setName, type, setType, onDelete, onAddAfter, onClose, busy }) => (
+export const PointPopup = ({ j, last, name, setName, pos, type, setType, onDelete, onAddAfter, onClose, busy }) => (
   <div className="flex w-[min(260px,calc(100vw-56px))] flex-col gap-1.5 rounded-lg border-2 border-[var(--navy)] bg-white p-2 shadow-lg" data-testid="quick-plan-point-panel">
     <div className="flex items-center justify-between gap-1">
       <label className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--muted)]" htmlFor="quick-plan-point-name" data-testid="quick-plan-point-title">
@@ -64,6 +65,7 @@ export const PointPopup = ({ j, last, name, setName, type, setType, onDelete, on
       <button type="button" className="icon-btn h-8 w-8 min-h-0" aria-label="Close" onClick={onClose} data-testid="quick-plan-point-close-btn"><X className="h-4 w-4" /></button>
     </div>
     <input id="quick-plan-point-name" className="field-input h-10 min-h-0 text-sm" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} data-testid="quick-plan-point-name-input" />
+    <PointPosition pos={pos} testId="quick-plan-point-position" />
     {j > 0 && (
       <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="Arriving at Destination Type" data-testid="quick-plan-point-type">
         {(j === last ? END_TYPES : ARRIVE_TYPES).map(({ key, label, Icon }) => (

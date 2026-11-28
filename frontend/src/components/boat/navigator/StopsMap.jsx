@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapPin } from "lucide-react";
 import { StopDetails } from "@/components/boat/navigator/StopDetails";
+import { StopPopup } from "@/components/boat/navigator/StopPopup";
 import useGps from "@/hooks/useGps";
 import { drawRoute } from "@/lib/routeDraw";
 import { legLines, legMiles, milesText, stopsOf } from "@/lib/tripStops";
@@ -55,7 +56,8 @@ export const StopsMap = ({ legs, onPlace = () => {}, onPrepare = () => {}, quick
   const miles = legMiles(legs);
   // quick: the stop a tap drops. Read only: the stop whose details are shown.
   const [pick, setPick] = useState(() => (quick ? stops.findIndex((s) => !s.pos) : -1));
-  const toggle = (i) => setPick((p) => (p === i ? -1 : i));
+  const [pop, setPop] = useState(-1); // read only: the stop whose pop up is open
+  const toggle = (i) => { const on = live.current.pick !== i; setPick(on ? i : -1); setPop(on ? i : -1); };
   const [, setMoved] = useState(0); // re-renders the popup as the map pans and zooms
   const el = useRef(null);
   const map = useRef(null);
@@ -153,6 +155,7 @@ export const StopsMap = ({ legs, onPlace = () => {}, onPrepare = () => {}, quick
           </li>
         ))}
       </ol>}
+      {!quick && stops[pop] && <StopPopup i={pop} stop={stops[pop]} legs={legs} sailed={sailed} onClose={() => setPop(-1)} />}
     </div>
   );
 };
