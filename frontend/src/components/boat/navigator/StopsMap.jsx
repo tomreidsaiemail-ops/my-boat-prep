@@ -122,6 +122,12 @@ export const StopsMap = ({ legs, onPlace = () => {}, onPrepare = () => {}, quick
   }, [seen?.lat, seen?.lon, seen?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = stops.findIndex((s) => !s.pos);
   useEffect(() => { if (quick) setPick(paused ? -1 : open); }, [quick, paused, open, stops.length]);
+  // A pin tapped on the map: its details under the list are scrolled into view.
+  useEffect(() => {
+    if (quick || pick < 0) return undefined;
+    const t = setTimeout(() => document.querySelector(`[data-testid="stops-map-stop-${pick}-details"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
+    return () => clearTimeout(t);
+  }, [pick, quick]);
 
   return (
     <div className="flex flex-col gap-2" data-testid="stops-map" data-no-dirty>
@@ -130,15 +136,11 @@ export const StopsMap = ({ legs, onPlace = () => {}, onPrepare = () => {}, quick
         {overlay}
         {popup && map.current && <MapPopup at={map.current.latLngToContainerPoint([popup.pos.lat, popup.pos.lon])} box={el.current}>{popup.node}</MapPopup>}
         {flash && map.current && <MapPopup at={map.current.latLngToContainerPoint([flash.pos.lat, flash.pos.lon])} box={el.current} testId="stops-map-flash">{flash.node}</MapPopup>}
-        {!quick && pick >= 0 && stops[pick]?.pos && map.current && (
-          <MapPopup at={map.current.latLngToContainerPoint([stops[pick].pos.lat, stops[pick].pos.lon])} box={el.current} testId="stops-map-details-popup">
-            <StopDetails i={pick} legs={legs} name={stops[pick].name} sailed={sailed} onClose={() => setPick(-1)} />
-          </MapPopup>
-        )}
       </div>
+      {/* A tapped stop (in the list or its pin) shows its arrival and departure right under it in the list. */}
       {!quick && <ol className="flex flex-col gap-1.5">
         {stops.map((s, i) => (
-          <li key={i} className="flex items-center gap-1">
+          <li key={i} className="flex flex-col gap-1">
             <button type="button" onClick={() => toggle(i)} aria-pressed={pick === i}
               className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border-2 px-2 py-1.5 text-left text-sm [transition:background-color_.15s] ${pick === i ? "border-amber-500 bg-amber-50" : "border-[var(--line)] bg-white"}`} data-testid={`stops-map-stop-${i}`}>
               <span className={`route-pin shrink-0 ${i === 0 ? "route-pin-start" : i === stops.length - 1 ? "route-pin-end" : ""}`}>{i + 1}</span>
@@ -147,6 +149,7 @@ export const StopsMap = ({ legs, onPlace = () => {}, onPrepare = () => {}, quick
                 {s.pos ? <>{i > 0 && milesText(miles[i - 1])} <MapPin className="inline h-3.5 w-3.5 text-emerald-700" /></> : "No pin"}
               </span>
             </button>
+            {pick === i && <div data-testid={`stops-map-stop-${i}-details`}><StopDetails i={i} legs={legs} name={s.name} sailed={sailed} onClose={() => setPick(-1)} wide /></div>}
           </li>
         ))}
       </ol>}

@@ -13,8 +13,8 @@ const Line = ({ Icon, done, text, testId }) => (
 );
 
 // A tapped stop on the read-only route map: its arrival (stop 2 on) and departure (all but the last), each ticked once logged.
-// sailed[k]: the logged leg k ({ at: departed, arrived_at, arrival }).
-export const StopDetails = ({ i, legs, name, sailed = [], onClose }) => {
+// sailed[k]: the logged leg k ({ at: departed, arrived_at, arrival }). wide: full width, under the stop in the list.
+export const StopDetails = ({ i, legs, name, sailed = [], onClose, wide = false }) => {
   const into = i > 0 ? legs[i - 1] : null;
   const out = legs[i] || null;
   const got = into && sailed[i - 1];
@@ -22,7 +22,7 @@ export const StopDetails = ({ i, legs, name, sailed = [], onClose }) => {
   const t = into && arriveType(into.arrive_type);
   const passed = got?.arrival === "transit";
   return (
-    <div className="flex w-[min(250px,calc(100vw-56px))] flex-col gap-1 rounded-lg border-2 border-[var(--navy)] bg-white p-2.5 shadow-lg" data-testid="stops-map-details">
+    <div className={`flex ${wide ? "w-full" : "w-[min(250px,calc(100vw-56px))]"} flex-col gap-1 rounded-lg border-2 border-[var(--navy)] bg-white p-2.5 shadow-lg`} data-testid="stops-map-details">
       <div className="flex items-start justify-between gap-1">
         <p className="break-words text-sm font-extrabold text-[var(--navy)]" data-testid="stops-map-details-name">{i + 1}) {name || `Point ${i + 1}`}</p>
         <button type="button" className="icon-btn -m-1 h-8 w-8 min-h-0 shrink-0" aria-label="Close" onClick={onClose} data-testid="stops-map-details-close"><X className="h-4 w-4" /></button>
