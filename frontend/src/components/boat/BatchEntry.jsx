@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, Check, Loader2, PackageOpen, RotateCcw, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScanRows, checkRows } from "@/components/boat/ScanReviewDialog";
 import { StorePhotoTick } from "@/components/boat/inventory/CupboardPhoto";
 
@@ -10,23 +11,63 @@ const STATUS = {
   error: { text: "Scan failed", cls: "bg-red-100 text-[var(--red)]" },
 };
 
+// Ticking Reviewed on a cupboard already on the boat: add to it or replace its contents (replace by default), with what's there and what was found.
+const FilledAsk = ({ entry, existing, n, onDone }) => {
+  const [mode, setMode] = useState(entry.mode || "replace");
+  const have = existing.items || [];
+  const found = (entry.rows || []).filter((r) => r.keep && r.name.trim());
+  const List = ({ title, items, testId }) => (
+    <div className="flex flex-col gap-1" data-testid={testId}>
+      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--muted)]">{title}</p>
+      <ul className="max-h-32 overflow-y-auto rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm">
+        {items.length ? items.map((t, k) => <li key={k} className="py-0.5">{t}</li>) : <li className="py-0.5 text-[var(--muted)]">Nothing listed</li>}
+      </ul>
+    </div>
+  );
+  return (
+    <Dialog open onOpenChange={(o) => !o && onDone(mode)}>
+      <DialogContent guard={false} className="max-h-[90vh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" data-testid={`batch-entry-ask-${n}`}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 font-display text-lg font-extrabold text-[var(--navy)]">
+            <input type="checkbox" checked readOnly className="h-5 w-5 shrink-0 accent-green-700" aria-label="Reviewed" data-testid={`batch-entry-ask-tick-${n}`} /> {entry.name} reviewed
+          </DialogTitle>
+          <DialogDescription className="flex items-start gap-1.5 text-left text-sm font-semibold text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0" /> {existing.name} is already on your boat with {have.length} listed {have.length === 1 ? "item" : "items"}.
+          </DialogDescription>
+        </DialogHeader>
+        <List title={`Already in ${existing.name}`} items={have.map((i) => `${i.qty > 1 ? `${i.qty} x ` : ""}${i.name}`)} testId={`batch-entry-ask-have-${n}`} />
+        <List title="Found by this scan" items={found.map((r) => `${Number(r.qty) > 1 ? `${r.qty} x ` : ""}${r.name.trim()}`)} testId={`batch-entry-ask-found-${n}`} />
+        <div className="flex flex-col gap-1 rounded-md bg-amber-50 p-2" role="radiogroup" aria-label={`What to do with ${existing.name}`}>
+          {[["add", `Add to ${existing.name} (same names add up)`], ["replace", "Replace its contents"]].map(([m, label]) => (
+            <label key={m} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold" data-testid={`batch-entry-ask-${m}-${n}`}>
+              <input type="radio" name={`batch-ask-${entry.key}`} checked={mode === m} onChange={() => setMode(m)} className="h-4 w-4 accent-[var(--navy)]" data-testid={`batch-entry-ask-${m}-radio-${n}`} /> {label}
+            </label>
+          ))}
+        </div>
+        <button type="button" className="btn-solid h-11 justify-center" onClick={() => onDone(mode)} data-testid={`batch-entry-ask-done-${n}`}>Done</button>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 export const BatchEntry = ({ entry, n, existing, glow = false, onPatch, onDelete, onRetry }) => {
   const filled = !!existing && (existing.items || []).length > 0;
   const [error, setError] = useState("");
+  const [ask, setAsk] = useState(false);
   const st = entry.ticked ? { text: "Reviewed", cls: "bg-green-100 text-green-900" } : entry.empty ? { text: "Empty cupboard", cls: "bg-amber-100 text-amber-900" } : STATUS[entry.status];
   const tick = (v) => {
     if (!v) { onPatch({ ticked: false }); return; }
-    if (filled && !entry.mode) { setError(`Choose whether to add to ${existing.name} or replace what's there`); return; }
     const res = checkRows(entry.rows);
     if (typeof res === "string") { setError(res); return; }
     setError("");
+    if (filled) { setAsk(true); return; }
     onPatch({ ticked: true });
   };
   return (
     <li className={`flex flex-col gap-2 rounded-lg border-[1.5px] p-3 ${entry.ticked ? "border-green-600 bg-green-50" : "border-[var(--line)] bg-white"}`} data-testid={`batch-entry-${n}`}>
       <div className="flex items-center gap-3">
         <span className={`flex shrink-0 rounded-md p-1 ${glow && !entry.ticked ? "mbp-glow" : ""}`} data-testid={`batch-entry-tick-wrap-${n}`}>
-          <input type="checkbox" checked={!!entry.ticked} disabled={entry.status !== "done"} onChange={(e) => tick(e.target.checked)}
+          <input type="checkbox" checked={!!entry.ticked || ask} disabled={entry.status !== "done"} onChange={(e) => tick(e.target.checked)}
             className="h-6 w-6 shrink-0 accent-green-700 disabled:opacity-30" aria-label={`Contents of ${entry.name} reviewed`} data-testid={`batch-entry-tick-${n}`} />
         </span>
         {entry.preview ? <img src={entry.preview} alt="" className="h-12 w-12 shrink-0 rounded-md border border-[var(--line)] object-cover" />
@@ -61,6 +102,7 @@ export const BatchEntry = ({ entry, n, existing, glow = false, onPatch, onDelete
           {error && <p role="alert" className="text-sm font-bold text-[var(--red)]" data-testid={`batch-entry-rows-error-${n}`}>{error}</p>}
         </div>
       )}
+      {ask && <FilledAsk entry={entry} existing={existing} n={n} onDone={(mode) => { setAsk(false); onPatch({ mode, ticked: true }); }} />}
     </li>
   );
 };
