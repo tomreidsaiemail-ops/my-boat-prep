@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test of the yellow notes and highlights in the Levels Confirm dialog, run as test-user-pro on desktop (1920x1080) and mobile (390x844). I opened the dialog with 'New arrival' (arrival-reset-btn) and 'New departure...' (arrival-new-departure-btn) on the Arriving at Destination list. Everything in the request passed. 1) TEST_Kia Ora (main, a normal boat), first open: levels-tank-size-note shows the exact text, there is no levels-model-vessel-note, and nothing has mbp-glow. 2) After Cancel, reopening in the same session shows no tank-size note, and it is still gone after a page reload. Mongo boat.levels_note_seen=true was saved. 3) Model Vessel, first open: the tank-size note shows along with the model note. After closing with X it no longer shows. 4) Model Vessel, every open (New arrival and New departure, desktop and mobile): the model note text is exact. At 1s, mbp-glow is on level-confirm-fuel-full, gas-full, water-full, bat_house-full, bat_engine-full (engine battery row) and levels-confirm-btn. At 6s only levels-confirm-btn still has it. The same happens on reopen. 5) Clicking Full on all rows and then Confirm levels closes the dialog, and Mongo saved arrive.levels and last_levels as all full. Editing the fuel tank size to 123 in the dialog saved boat.fuel_tank='123'. I also checked a possible stale-flash case in code review: open on the Model Vessel, cancel within 5s, switch to main and open. main showed no glow, so it does not happen in practice. NOT TESTED: the departure 'All Done' route (depart-all-done-btn → 'Confirm your levels before you depart'), because the test boat's trip had finished and a Trip Planning finish prompt was showing. The same component handles all routes, so this is low risk.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Levels dialog on the Model Vessel", "issues": ["Before every row is picked, Confirm levels is disabled but still glows yellow (mbp-glow), so it looks pale and washed out. Users may not understand why the highlighted button can't be pressed. This is minor; consider glowing only once the button is enabled, or a stronger disabled style.", "Mobile 390px: the sticky Confirm/Cancel footer covers the House bank and Engine battery rows until the user scrolls. This is how the dialog already worked, not a regression."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: decide whether Confirm levels should glow while it is disabled (levels not yet picked) on the Model Vessel.",
+    "Optional hardening in LevelsConfirmDialog.jsx: inside the effect, call setFlash(false) before the 'if (!model) return'. Today flash can stay true if the dialog closes within 5s. It didn't show up in testing because switching boats remounts the page."
+  ],
+  "critical_code_review_comments": [
+    "LevelsConfirmDialog useEffect: when the dialog closes (ask becomes null), the cleanup clears the 5s timeout but flash stays true. It is set to true again on the next Model Vessel open, and remounting on boat switch hides the problem. Resetting flash when !model or !ask would make this robust."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "100% of tested items (5/5); the All Done departure route was not reached"},
+  "seed_data_creation": "None. Testing changed test-user-pro's main and model_vessel boats (levels_note_seen, arrive.levels, last_levels, main fuel_tank=123). Afterwards I restored both boats: fuel_tank '' and arrive {}, and removed levels_note_seen and last_levels.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use cookie session_token=test_session_pro_1. A 'Trip Planning has finished' dialog (trip-finish-dialog) appears a few seconds after load; wait for it and press 'Not now'. On mobile the Model Vessel training window covers the list dropdown options. Pick list-option-arrivingDest by calling focus() and pressing Enter. arrival-reset-btn opens 'New arrival: confirm your levels' and arrival-new-departure-btn opens 'New departure: confirm your levels'. To reset the note, $unset boat.levels_note_seen in db.user_boats {owner_id:'test-user-pro', boat_id:'main'|'model_vessel'}."
+}
