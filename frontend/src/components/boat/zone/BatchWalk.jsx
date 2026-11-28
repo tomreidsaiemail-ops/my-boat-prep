@@ -87,10 +87,10 @@ export const WalkButton = ({ onClick, testId, children = "Continue..." }) => (
   <button type="button" onClick={onClick} className="btn-ghost mbp-glow h-11 justify-center text-sm font-extrabold" data-testid={testId}>{children}</button>
 );
 
-// After the first time: the walkthrough only shows when the skipper ticks this.
-export const WalkOptIn = ({ on, warn = true, onChange }) => (
+// After the first time: the walkthrough only shows when the skipper ticks this (glow: yellow, coming from the Boat Inventory walkthrough).
+export const WalkOptIn = ({ on, warn = true, onChange, glow = false }) => (
   <div className="flex flex-col gap-2" data-testid="batch-walk-optin">
-    <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-bold text-[var(--navy)]">
+    <label className={`flex min-h-10 cursor-pointer items-center gap-2 text-sm font-bold text-[var(--navy)] ${glow ? "mbp-glow rounded-md px-2" : ""}`} data-testid="batch-walk-optin-label">
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="batch-walk-optin-checkbox" />
       Walk me through batch magic scan
     </label>

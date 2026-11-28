@@ -59,7 +59,7 @@ const ZoneWalk = ({ step, shut, onShut, onNext }) => (
 
 // Batch Magic Scan starts here: pick one zone, e.g. the Galley, so every cupboard scanned is filed under it.
 // onZone(zone, walk): walk = carry the walkthrough on into the Galley's scan.
-export const BatchZonePrompt = ({ open, zones, counts = {}, onZone, onWholeBoat, onClose }) => {
+export const BatchZonePrompt = ({ open, zones, counts = {}, onZone, onWholeBoat, onClose, glowOptIn = false }) => {
   const [pick, setPick] = useState(null);
   const [whole, setWhole] = useState(false);
   const [first, setFirst] = useState(false);
@@ -95,7 +95,7 @@ export const BatchZonePrompt = ({ open, zones, counts = {}, onZone, onWholeBoat,
           </>
         ) : (
           <>
-            {!first && <WalkOptIn on={walk} warn={!dismissed} onChange={restart} />}
+            {!first && <WalkOptIn on={walk} warn={!dismissed} onChange={restart} glow={glowOptIn && !walk} />}
             {walk && <ZoneWalk step={step} shut={shut} onShut={shutOne} onNext={next} />}
             <p className="text-sm text-[var(--muted)]">Pick one area of the boat, e.g. the Galley. Every cupboard you scan goes into that zone.</p>
             <div className="flex flex-col gap-2" role="radiogroup">

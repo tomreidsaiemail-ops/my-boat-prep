@@ -31,7 +31,7 @@ import { QrScanDialog } from "@/components/boat/inventory/QrScanDialog";
 import { clearQr, pendingQr, qrBoatKey } from "@/lib/qrScan";
 import { applyQr } from "@/lib/qrStock";
 import { useAuth } from "@/context/AuthContext";
-import { useFindGuide, GALLEY_TOUR } from "@/lib/findGuide";
+import { useFindGuide, GALLEY_TOUR, GUIDE_BOX, findWords } from "@/lib/findGuide";
 import { GALLEY } from "@/components/boat/zone/BatchZonePrompt";
 import useAdminLists from "@/hooks/useAdminLists";
 import { useFeature } from "@/lib/features";
@@ -66,11 +66,11 @@ const InventoryInstructions = ({ online, tools = null }) => {
 
 const ADD_TIP_KEY = "mbp_add_area_tip";
 // "Batch Magic Scan A Zone..." under the add row, with the same Help as Help > Magic Features > Batch Magic Scan...
-const BatchRow = ({ onBatch, help }) => {
+const BatchRow = ({ onBatch, help, glow = false }) => {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-1 flex items-stretch gap-2" data-testid="inventory-batch-row">
-      <button type="button" onClick={onBatch} className="btn-ghost h-10 !min-h-0 flex-1 justify-center gap-1.5 px-3 text-[13px]" data-testid="inventory-batch-zone-btn">
+      <button type="button" onClick={onBatch} className={`btn-ghost h-10 !min-h-0 flex-1 justify-center gap-1.5 px-3 text-[13px] ${glow ? "mbp-glow" : ""}`} data-testid="inventory-batch-zone-btn">
         <Sparkles className="h-4 w-4 shrink-0" /> Batch Magic Scan A Zone...
       </button>
       {help?.length > 0 && (
@@ -81,7 +81,7 @@ const BatchRow = ({ onBatch, help }) => {
   );
 };
 
-const AddArea = ({ onAdd, onBatch, batchHelp, placeholder = "Add a cupboard, a box or a folder" }) => {
+const AddArea = ({ onAdd, onBatch, batchHelp, batchGlow = false, placeholder = "Add a cupboard, a box or a folder" }) => {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [tip, setTip] = useState(() => localStorage.getItem(ADD_TIP_KEY) === "1");
@@ -103,7 +103,7 @@ const AddArea = ({ onAdd, onBatch, batchHelp, placeholder = "Add a cupboard, a b
           data-testid="inventory-batch-scan-btn"><Plus className="-mr-1.5 h-5 w-5" /><Plus className="h-5 w-5" /></button>}
       </div>
       {error && <p className="text-sm font-semibold text-[var(--red)]" data-testid="inventory-add-area-error">{error}</p>}
-      {onBatch && <BatchRow onBatch={onBatch} help={batchHelp} />}
+      {onBatch && <BatchRow onBatch={onBatch} help={batchHelp} glow={batchGlow} />}
     </form>
   );
 };
@@ -152,6 +152,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
   const saveScan = (list, mode, keepPhoto) => {
     const { area, blob } = scan;
     if (scanGuide) findTo("done");
+    if (scan.sample) { localStorage.setItem(batchKey, "1"); setBatchHint(true); }
     setArea(area.id, (x) => ({ ...x, items: applyQr(x.items || [], list, mode === "add" ? "add" : "replace") }));
     setScan(null);
     if (keepPhoto) storePhotos([[area.id, blob]], !!scan.sample);
@@ -341,7 +342,12 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
       .filter((z, i, all) => all.findIndex((x) => String(x.label).trim().toLowerCase() === String(z.label).trim().toLowerCase()) === i)
     : [];
   const cupZonesOn = useFeature("cupboards_by_zone");
-  const zoneBatch = () => (online ? setZonePrompt(true) : toast.error("Batch Magic Scan needs a signal"));
+  const zoneBatch = () => {
+    if (!online) { toast.error("Batch Magic Scan needs a signal"); return; }
+    // Came from the yellow Batch Magic Scan A Zone button: the Walk me through tick glows next.
+    if (batchGlow) { setBatchGlow(false); setOptInGlow(true); }
+    setZonePrompt(true);
+  };
   const pickZones = boat ? boatZones(boat) : [];
   // Delete Zone: its photos and schematic spots go; its cupboards stay with their items, with no zone.
   const sameZone = (z) => (sw) => String(sw.label || sw.colour).trim().toLowerCase() === String(z.label).trim().toLowerCase();
@@ -410,6 +416,17 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
     openArea(firstId);
   };
   const { user } = useAuth();
+  // After the sample Cutlery Drawer scan: carry on to the Batch Magic Scan walkthrough (yellow note, then the Batch button, then its Walk me through tick).
+  const batchKey = `mbp_batch_hint:${user.user_id}`;
+  const [batchHint, setBatchHint] = useState(() => localStorage.getItem(batchKey) === "1");
+  const [batchGlow, setBatchGlow] = useState(false);
+  const [optInGlow, setOptInGlow] = useState(false);
+  const showBatchHint = batchHint && !readOnly && !!boat && !boat.owner_id && !zone && !["review", "save", "done"].includes(findStage)
+    && !(findStage === "search" && findWords(boat, areas).length > 0);
+  const continueBatch = () => {
+    localStorage.removeItem(batchKey); setBatchHint(false); setBatchGlow(true);
+    setTimeout(() => document.querySelector('[data-testid="inventory-batch-zone-btn"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
+  };
   // Yellow help in the first zone window this person ever opens, and in the Galley every time while it has no Galley photo and no cupboard photos;
   // in the Galley its Cutlery Drawer is made ready for a first Magic Scan.
   const helpKey = `mbp_zone_help:${user.user_id}`;
@@ -578,6 +595,12 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
 
   return (
     <section className="flex flex-col gap-3" data-testid="inventory-list">
+      {showBatchHint && (
+        <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="inventory-batch-hint">
+          <p>Continue the Boat Inventory Walkthrough with a Walkthrough of Batch Magic Scan, see &quot;Batch Magic Scan A Zone&quot; button below.</p>
+          <button type="button" className="btn-solid h-10 self-start px-6" onClick={continueBatch} data-testid="inventory-batch-hint-continue-btn">Continue</button>
+        </div>
+      )}
       <ZoneMap version={shared.zone_map_v} admin={admin} online={online} onChanged={(v) => onSharedChange({ zone_map_v: v })}
         boat={boat} details={details} canEdit={!readOnly} onBoatMaps={onBoatMaps} onWalkStars={onWalkStars} areas={areas} onOpenArea={openArea} onAddAreas={addAreasNamed} onZoneDefaults={addZoneDefaults} focusPin={mapFocus} onSignOff={onSignOff} onZone={boat && !boat.owner_id ? setZone : undefined} />
       {!readOnly && suggestions.length > 0 && (
@@ -655,10 +678,10 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
       {readOnly && crewFood && !q && <AddArea onAdd={(name) => addArea(name, { food: true })} placeholder="Add a Food area, e.g. Fridge or Dry Foods Store" />}
       {!readOnly && !q && (boatZoneList.length
         ? (cupZonesOn
-          ? <ZonePicker zones={boatZoneList} counts={zoneCounts} onPick={setZone}><AddArea onAdd={addArea} onBatch={zoneBatch} batchHelp={batchHelp} /></ZonePicker>
-          : <AddArea onAdd={addArea} onBatch={zoneBatch} batchHelp={batchHelp} />)
-        : <AddArea onAdd={addArea} onBatch={boat && !boat.owner_id ? zoneBatch : undefined} batchHelp={batchHelp} />)}
-      <BatchZonePrompt open={zonePrompt} zones={promptZones} counts={zoneCounts} onClose={() => setZonePrompt(false)}
+          ? <ZonePicker zones={boatZoneList} counts={zoneCounts} onPick={setZone}><AddArea onAdd={addArea} onBatch={zoneBatch} batchHelp={batchHelp} batchGlow={batchGlow} /></ZonePicker>
+          : <AddArea onAdd={addArea} onBatch={zoneBatch} batchHelp={batchHelp} batchGlow={batchGlow} />)
+        : <AddArea onAdd={addArea} onBatch={boat && !boat.owner_id ? zoneBatch : undefined} batchHelp={batchHelp} batchGlow={batchGlow} />)}
+      <BatchZonePrompt open={zonePrompt} zones={promptZones} counts={zoneCounts} glowOptIn={optInGlow} onClose={() => { setZonePrompt(false); setOptInGlow(false); }}
         onZone={(z, walk) => {
           setZonePrompt(false);
           const { fresh, ...pick } = z;
