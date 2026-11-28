@@ -1609,6 +1609,7 @@ export default function BoatPrep({ boatId, boats }) {
             }}
             tour={!crew && !ownCutleryPhoto(areas)}
             onTutorial={launchTutorial}
+            onTripGuide={crew ? undefined : () => startWalkthrough(TRIP_GUIDE)}
             onSwitchModel={boats.boats.some((b) => b.model) && !boats.current.model ? () => boats.select(boats.boats.find((b) => b.model).key) : undefined} />}
           {active.id !== "welcome" && !isTripList(active) && checks}
           {!crew && isTripList(active) && (

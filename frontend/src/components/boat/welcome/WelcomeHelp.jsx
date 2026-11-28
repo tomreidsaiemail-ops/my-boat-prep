@@ -4,11 +4,11 @@ import { FoldHeader } from "@/components/boat/navigator/FoldHeader";
 import { closeMenu, glow, holdDistressHighlight, openMenu, previewList, wait } from "@/lib/glow";
 
 const P = ({ children, testId }) => <p className="text-sm" data-testid={testId}>{children}</p>;
-const ShowMe = ({ onClick, testId, children = "Show me" }) => (
+export const ShowMe = ({ onClick, testId, children = "Show me" }) => (
   <button type="button" onClick={onClick} className="ml-1 inline rounded border border-[var(--navy)] bg-white px-1.5 align-baseline text-sm font-bold text-[var(--navy)] hover:bg-[var(--navy)] hover:text-white" data-testid={testId}>{children}</button>
 );
-// Help drop-down highlighted, then Help > Model Vessel opens and its "Crew Registration and Invites" tutorial glows; Model Vessel folds and glows, then the menu closes.
-const showTutorial = async () => {
+// Help drop-down highlighted, then Help > Model Vessel opens and one of its tutorials glows (Crew Registration and Invites unless another is named); Model Vessel folds and glows, then the menu closes.
+export const showTutorial = async (item = "app-menu-help-model-wizard-crew-registration") => {
   window.scrollTo({ top: 0, behavior: "smooth" });
   await wait(400);
   openMenu("menu");
@@ -18,10 +18,10 @@ const showTutorial = async () => {
   await glow("app-menu-help-item", 2000);
   openMenu("model");
   await wait(2000);
-  const item = document.querySelector('[data-testid^="app-menu-help-model-wizard-crew-registration"]');
-  if (!item) return;
-  item.scrollIntoView({ block: "nearest" });
-  await glow(item.dataset.testid, 5000);
+  const el = document.querySelector(`[data-testid^="${item}"]`);
+  if (!el) return;
+  el.scrollIntoView({ block: "nearest" });
+  await glow(el.dataset.testid, 5000);
   closeMenu("model");
   await wait(150);
   await glow("app-menu-help-model-vessel-item", 5000);
@@ -97,7 +97,7 @@ export const WelcomeHelp = ({ welcomeHome, homeName = "Boat Inventory", ack, onA
           Register and invite crew<ShowMe onClick={() => { setHomeOpen(false); glow("boat-crew-btn", 5000); }} testId="welcome-show-crew-btn" /><br />
           Register and invite your crew by cutting and pasting from your crew spreadsheet, or simply typing in a list of names and emails.<br />
           Take the Model Vessel tutorial<br />
-          Crew Registration and Invites<ShowMe onClick={showTutorial} testId="welcome-show-crew-tutorial-btn" /><br />
+          Crew Registration and Invites<ShowMe onClick={() => showTutorial()} testId="welcome-show-crew-tutorial-btn" /><br />
           Any changes, even crew registrations, stay with the Model Vessel.</P>}
         {crewOpen && stage === "crew" && <GoOn onClick={toMv} testId="welcome-crew-continue-btn" />}
         <FoldHeader open={mvOpen} onToggle={() => setMvOpen((o) => !o)} testId="welcome-mv-toggle" mixed>Model Vessel</FoldHeader>

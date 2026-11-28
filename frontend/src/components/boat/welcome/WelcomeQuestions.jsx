@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Home, X } from "lucide-react";
 import { glow } from "@/lib/glow";
+import { ShowMe, showTutorial } from "@/components/boat/welcome/WelcomeHelp";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const Bullets = ({ items, testId }) => <ul className="list-disc pl-5 text-sm text-[var(--ink)]" data-testid={testId}>{items.map((t) => <li key={t}>{t}</li>)}</ul>;
@@ -60,11 +61,30 @@ const Choice = ({ on, label, onPick, testId, hint = false }) => (
   </label>
 );
 
+// Interested in trip plans: take the Trip Planning step-by-step tour on the Model Vessel now, or carry on with Welcome.
+const TripTourExtra = ({ onTour, onLater }) => (
+  <div className="flex flex-col gap-2 rounded-md border-[1.5px] border-[var(--navy)] bg-white p-2.5" data-testid="welcome-trip-extra">
+    <label className="flex cursor-pointer items-start gap-2 text-sm font-bold" data-testid="welcome-trip-tour">
+      <input type="checkbox" checked={false} onChange={onTour} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="welcome-trip-tour-checkbox" />
+      <span>Take the &quot;<button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onTour(); }}
+        className="mbp-glow rounded px-0.5 font-extrabold text-[var(--navy)] underline underline-offset-2" data-testid="welcome-trip-tour-link">Trip Planning step-by-step</button>&quot; tour on the Model Vessel</span>
+    </label>
+    <p className="text-sm" data-testid="welcome-trip-tour-help">The tour is also available under &quot;Help-&gt;Model Vessel-&gt;Trip Planning step-by-step&quot;
+      <ShowMe onClick={() => showTutorial("app-menu-help-model-wizard-trip-planning-step-by-step")} testId="welcome-show-trip-tutorial-btn" /></p>
+    <label className="flex cursor-pointer items-start gap-2 text-sm font-bold" data-testid="welcome-trip-later">
+      <input type="checkbox" checked={false} onChange={onLater} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="welcome-trip-later-checkbox" />
+      <span>Thanks I will check out the tour later, I want to see what else My Boat Prep does</span>
+    </label>
+  </div>
+);
+
 // One question; once answered it folds, green (interested) or light red.
 // A new question: its bold title glows 5s straight away (the answered one just folds green or red); then its two choices stay yellow until one is ticked while its bullets go grey one by one.
-const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes }) => {
+// onTripTour: the trip question's "I am interested" opens the Trip Planning tour choices under it; Welcome carries on once one is ticked.
+const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour }) => {
   const [open, setOpen] = useState(!answer || focus);
   const [hint, setHint] = useState(false);
+  const [held, setHeld] = useState(false);
   const ran = useRef(false);
   useEffect(() => {
     if (answer || ran.current) return;
@@ -75,7 +95,12 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes }) => {
       for (let i = 0; i < q.bullets.length; i += 1) await glow(`welcome-${q.key}-bullet-${i}`, 5000, "mbp-glow-soft");
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = async (v) => { if (v === "yes" && beforeYes) await beforeYes(); onAnswer(v); setOpen(false); };
+  const done = (v) => { setHeld(false); onAnswer(v); setOpen(false); };
+  const pick = async (v) => {
+    if (v === "yes" && onTripTour) { setHeld((h) => !h); return; }
+    if (v === "yes" && beforeYes) await beforeYes();
+    done(v);
+  };
   const tone = answer === "yes" ? "border-emerald-600 bg-emerald-50" : answer === "no" ? "border-red-300 bg-red-50" : "border-[var(--navy)] bg-white";
   return (
     <div className={`flex flex-col gap-2 rounded-md border-[1.5px] p-3 ${tone}`} data-testid={`welcome-q-${q.key}`}>
@@ -90,16 +115,17 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes }) => {
           {q.bullets.map((b, i) => <li key={b} className="rounded px-1" data-testid={`welcome-${q.key}-bullet-${i}`}>{b}</li>)}
         </ul>
         <div className="flex gap-2">
-          <Choice on={answer === "yes"} label="I am interested" onPick={() => pick("yes")} testId={`welcome-q-${q.key}-yes`} hint={hint && !answer} />
-          <Choice on={answer === "no"} label="I am not interested" onPick={() => pick("no")} testId={`welcome-q-${q.key}-no`} hint={hint && !answer} />
+          <Choice on={answer === "yes" || held} label="I am interested" onPick={() => pick("yes")} testId={`welcome-q-${q.key}-yes`} hint={hint && !answer && !held} />
+          <Choice on={answer === "no" && !held} label="I am not interested" onPick={() => pick("no")} testId={`welcome-q-${q.key}-no`} hint={hint && !answer && !held} />
         </div>
+        {held && <TripTourExtra onTour={() => { done("yes"); onTripTour(); }} onLater={() => done("yes")} />}
       </>}
     </div>
   );
 };
 
 // The questions one at a time (the next shows once this one is answered), then what we recommend.
-export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial, tour = false }) => {
+export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial, tour = false, onTripGuide }) => {
   const next = questions.findIndex((q) => !answers[q.key]);
   const shown = next < 0 ? questions : questions.slice(0, next + 1);
   const rec = recommendations(questions, answers);
@@ -110,7 +136,8 @@ export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeH
     <section className="flex flex-col gap-3" data-testid="welcome-questions">
       <p className="text-sm">My Boat Prep would like to know what you would like from it, so we don&apos;t clutter up your session with features you have no interest in. You can always turn them on later: when getting started, less is more.</p>
       {shown.map((q) => <Question key={q.key} q={q} answer={answers[q.key]} onAnswer={(v) => onAnswer(q.key, v)} focus={focus === q.key} onOpen={() => onOpen(q.key)}
-        beforeYes={q.key === "find" ? () => new Promise((done) => setFindNote(() => done)) : undefined} />)}
+        beforeYes={q.key === "find" ? () => new Promise((done) => setFindNote(() => done)) : undefined}
+        onTripTour={q.key === "trip" && onTripGuide ? onTripGuide : undefined} />)}
       <FindNoteDialog open={!!findNote} tour={tour} onContinue={() => { findNote(); setFindNote(null); }}
         onDive={() => { findNote(); setFindNote(null); onMakeHome("boatInventory", true, tour); }} />
       {(rec.tutorials.length > 0 || rec.home) && (
