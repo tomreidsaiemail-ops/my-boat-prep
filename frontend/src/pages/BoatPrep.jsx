@@ -1723,7 +1723,7 @@ export default function BoatPrep({ boatId, boats }) {
         onConfirm={(how) => { const p = allDone.plan; allDone.confirm(how); guideLogged(p?.kind === "depart" ? "depart" : p?.listId); }}
         help={!guide ? null : allDone.plan?.kind === "depart" && between(guide.stage, "leave", "leaveOk") ? <DepartGuide guide={guide} />
           : allDone.plan?.kind === "arrive" && allDone.plan.listId === "arrivingDest" && between(guide.stage, "underway", "click") ? <EndTripGuide /> : null} />
-      <LevelsConfirmDialog ask={allDone.levelsAsk.ask} boat={boat} onConfirm={allDone.levelsAsk.confirm} onClose={allDone.levelsAsk.close}
+      <LevelsConfirmDialog ask={allDone.levelsAsk.ask} boat={boat} model={!!boats.current?.model} onConfirm={allDone.levelsAsk.confirm} onClose={allDone.levelsAsk.close}
         onBoat={(patch) => mutate((s) => ({ ...s, boat: { ...s.boat, ...patch } }), { count: false })} />
       <DepartureLogDialog open={dialog?.type === "departLog"} boat={boat} boatId={boats.current.boat_id} onLog={logDecision} onClose={() => setDialog(null)} />
       {dialog?.type === "crewClone" && <CrewPrepCloneDialog boat={boats.current} details={boat} vessel={boat.vessel || "your boat"} plan={routeNotes(boat)} trips={tripsWithPlans(state)} roleGroups={roleGroups(state)} briefings={roleBriefings(state)} provisions={state.data.provisions || []} onSaveBriefing={saveRoleBriefing} knownRole={(r) => hasRole(state, r)} online={online} premium={premium}
