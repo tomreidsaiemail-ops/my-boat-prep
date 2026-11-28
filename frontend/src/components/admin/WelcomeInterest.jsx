@@ -61,6 +61,7 @@ export const WelcomeInterest = ({ stats }) => {
   return (
     <section className="flex flex-col gap-2" data-testid="analytics-welcome">
       <h2 className="font-display text-base font-extrabold uppercase tracking-tight md:text-lg">Welcome interests</h2>
+      <p className="text-xs text-[var(--muted)]" data-testid="welcome-interest-excluded-note">Skippers marked "No Analytics for Welcome Interests" on ADMIN - 2FA Special Users aren't counted.</p>
       <button type="button" onClick={() => setPick({ key: "everything", answer: "yes", title: "Interested in everything" })}
         className="flex items-center gap-2 self-start rounded-md border-[1.5px] border-amber-400 bg-amber-50 px-3 py-2 text-sm font-bold hover:border-[var(--navy)]" data-testid="welcome-interest-everything">
         <Star className="h-4 w-4 fill-amber-400 text-amber-500" /> Interested in everything: <span className="tabular-nums" data-testid="welcome-interest-everything-value">{stats.everything}</span>

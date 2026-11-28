@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from auth import get_current_user, require_admin
 from db import db
 from model_vessel import MODEL_BOAT_ID, ensure_model_vessel
-from twofa import behaves_first
+from twofa import NO_WELCOME_ANALYTICS, behaves_first, tagged
 
 router = APIRouter(prefix="/api")
 LIST_NAME = "Admin - Welcome Screen"
@@ -188,7 +188,10 @@ async def interest_stats() -> dict:
     keys = [q["key"] for q in qs]
     counts = {k: {"yes": 0, "no": 0} for k in keys}
     everything = 0
-    async for u in db.users.find({"welcome.answers": {"$exists": True}}, {"_id": 0, "welcome.answers": 1}):
+    skip = await tagged(NO_WELCOME_ANALYTICS)
+    async for u in db.users.find({"welcome.answers": {"$exists": True}}, {"_id": 0, "email": 1, "welcome.answers": 1}):
+        if (u.get("email") or "").strip().lower() in skip:
+            continue
         a = (u.get("welcome") or {}).get("answers") or {}
         for k in keys:
             if a.get(k) in ("yes", "no"):
@@ -205,7 +208,10 @@ async def welcome_interest_users(key: str = Query(pattern=r"^[a-z0-9_]{1,20}$|^e
     if not match:
         return {"total": 0, "users": []}
     rows = []
+    skip = await tagged(NO_WELCOME_ANALYTICS)
     async for u in db.users.find(match, {"_id": 0, "name": 1, "email": 1, "welcome.answers": 1, "welcome.answered_at": 1}):
+        if (u.get("email") or "").strip().lower() in skip:
+            continue
         w = u.get("welcome") or {}
         at = w.get("answered_at") or {}
         when = max((at.get(k) or "" for k in keys), default="") if key == "everything" else at.get(key) or ""
