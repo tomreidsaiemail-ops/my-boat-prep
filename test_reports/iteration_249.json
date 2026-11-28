@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend test of the Batch Magic Scan 'already on your boat' prompt (BatchEntry FilledAsk), run as test-user-pro/main at 390x844 and 430x932, Galley zone batch, with 3 real sample scans. All 4 requested flows pass: (1) ticking batch-entry-tick-0 on a scanned 'Cutlery Drawer' (and on the lowercase 'cutlery drawer') opens batch-entry-ask-0 and the row tick shows ticked; (2) the title has a ticked batch-entry-ask-tick-0 and the text 'Cutlery Drawer reviewed'. The warning reads 'Cutlery Drawer is already on your boat with 3 listed items.' (and 10 later). The have list shows '8 x Forks / 6 x Knives / Corkscrew'. The found list shows only kept rows (an unticked row was left out). Replace is chosen by default, and Add is chosen when it was picked inline first; (3) Escape, a click outside, X and Done each close only the prompt, not the batch dialog. Each one marks the cupboard Reviewed (green), with the note 'Replaces the contents of Cutlery Drawer' or 'Adds to Cutlery Drawer'. Confirm Batch with Add added the 7 kept scanned items to the 3 already there (toast '1 added to with 7 items'). With Replace, the cupboard then held only the 8 scanned items (toast '1 replaced with 8 items'); (4) Oven (on the boat but empty) and a new TEST_Spice Rack tick straight to Reviewed with no prompt. A bad quantity shows 'Quantities must be whole numbers from 1 to 9999' with no prompt and no tick. Unticking a reviewed cupboard sets it back to Ready to review, and the inline radios come back.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BatchScanDialog Progress", "issue": "While the prompt is open the row tick shows ticked, but batch-progress still says '0 of 1 reviewed' until Done or close. This is cosmetic and probably fine.", "selector": "[data-testid=batch-progress]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Batch finish toast (existing wording, not part of this change)", "issues": ["The toast '1 added to with 7 items' reads oddly. It could name the cupboard, for example 'Added 7 items to Cutlery Drawer'."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: count the cupboard as reviewed in Progress while its prompt is open, or leave it as is",
+    "Optional: reword the batch finish toast '1 added to with N items'"
+  ],
+  "critical_code_review_comments": [
+    "BatchEntry.jsx FilledAsk defines the List component inside render, so it is remounted on every render. Move it to module scope. No bug was seen.",
+    "Before the first tick the inline radios have no default (entry.mode undefined), while the prompt defaults to Replace. This is consistent with the request, since nothing is chosen until the prompt."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "For the tests: Cutlery Drawer (amwy0syowyh2p) was given items Forks 8, Knives 6, Corkscrew 1, and magic_quota free_used was lowered to 44. Before that the user_boats doc test-user-pro/main and the magic_quota doc were backed up to /tmp/bk. Both were restored exactly after the tests: Cutlery Drawer is empty again, area_photos is back to 1 key, free_used is 50, and sec_ts.areas was bumped. Two batch finishes stored cupboard photos. Their entries were removed from area_photos by the restore, but the photo files may stay in storage as orphans. TEST_Spice Rack was never saved, because that batch was not confirmed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Flow: cookie session_token=test_session_pro_1, press Not now/Continue, open Boat Inventory, press inventory-batch-scan-btn, choose batch-zone-prompt-option-galley, then batch-zone-prompt-scan-btn. In the form, fill batch-area-name-input, set_input_files on batch-area-photo-input with /app/frontend/public/samples/cutlery-drawer.jpg, then press batch-area-confirm-btn. A cupboard with no photo brings up a 'Create it empty' alert. Each scan takes about 10-20s. Row inputs are batch-<n>-row-qty-<k>, batch-<n>-row-name-<k> and batch-<n>-row-keep-<k>. The pro user's Cutlery Drawer is empty by default; give it items in Mongo to test the prompt. Lower magic_quota.free_used before scanning and restore it after."
+}
