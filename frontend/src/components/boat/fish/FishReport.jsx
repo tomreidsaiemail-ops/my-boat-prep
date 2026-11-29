@@ -38,7 +38,11 @@ const TONIGHT = "Tonight's meal plan";
 const NEW_PLAN = "__new";
 
 // Add to Meal Plan: any Meal Plan list, or "(new) Tonight's meal plan" holding just this fish.
-const AddToPlan = ({ meal, plans }) => {
+// glow: back from Suggest Something Else, Add to Meal Plan glows until Added, then the plan's bubble glows for 5 seconds.
+const AddToPlan = ({ meal, plans, glow = false }) => {
+  const [lit, setLit] = useState(glow);
+  const [flash, setFlash] = useState("");
+  useEffect(() => { if (!flash) return undefined; const t = setTimeout(() => setFlash(""), 5000); return () => clearTimeout(t); }, [flash]);
   const tonight = plans.lists.find((l) => l.name.trim().toLowerCase() === TONIGHT.toLowerCase());
   const [pick, setPick] = useState(tonight?.id || NEW_PLAN);
   const [added, setAdded] = useState([]);
@@ -50,24 +54,24 @@ const AddToPlan = ({ meal, plans }) => {
   const add = () => {
     if (!target) return;
     const id = plans.onAdd(target.id ? { id: target.id } : target, { name: meal.name, recipe: meal.recipe || "", ingredients: meal.ingredients || [], meal_type: meal.meal_type || "dinner", fish: true });
-    if (id) { setAdded((a) => [...a, pick, id]); setPick(id); }
+    if (id) { setAdded((a) => [...a, pick, id]); setPick(id); if (lit) { setLit(false); setFlash(id); } }
   };
   return (
     <div className="flex flex-col gap-1.5" data-testid="fish-plan">
-      <label htmlFor="fish-plan-select" className="field-label">Add to Meal Plan:</label>
+      <label htmlFor="fish-plan-select" className={`field-label self-start ${lit ? "rounded bg-yellow-200 px-1.5 py-0.5 ring-2 ring-yellow-500" : ""}`} data-testid="fish-plan-label" data-glow={lit || undefined}>Add to Meal Plan:</label>
       <div className="flex gap-2">
         <select id="fish-plan-select" value={pick} onChange={(e) => setPick(e.target.value)} className="field-input min-w-0 flex-1" data-testid="fish-plan-select">
           {!tonight && <option value={NEW_PLAN}>(new) {TONIGHT}</option>}
           {plans.lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
-        <button type="button" className="btn-solid h-11 shrink-0 gap-1.5 px-4" onClick={add} disabled={done || !target} data-testid="fish-plan-add-btn">
+        <button type="button" className={`btn-solid h-11 shrink-0 gap-1.5 px-4 ${lit && !done ? "mbp-glow" : ""}`} onClick={add} disabled={done || !target} data-testid="fish-plan-add-btn">
           {done ? <><Check className="h-4 w-4" /> Added</> : "Add"}
         </button>
       </div>
       {/* Tonight's meal plan (and any plan this meal went to), a tap away to see the meal. */}
       {shown.length > 0 && (
         <div className="flex flex-wrap gap-2" data-testid="fish-plan-bubbles">
-          {shown.map((l) => <HopBubble key={l.id} icon={UtensilsCrossed} label={l.name} onClick={() => plans.onOpen(l.id)} testId={`fish-plan-open-${l.id}`} />)}
+          {shown.map((l) => <HopBubble key={l.id} icon={UtensilsCrossed} label={l.name} onClick={() => plans.onOpen(l.id)} glow={flash === l.id} testId={`fish-plan-open-${l.id}`} />)}
         </div>
       )}
     </div>
@@ -76,6 +80,7 @@ const AddToPlan = ({ meal, plans }) => {
 
 const AddToMeals = ({ meal: first, fish, plans, catchId, onMeal }) => {
   const [meal, setMeal] = useState(first);
+  const [suggested, setSuggested] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   if (!meal?.name) return null;
@@ -95,8 +100,8 @@ const AddToMeals = ({ meal: first, fish, plans, catchId, onMeal }) => {
       <button type="button" className="btn-solid h-11 w-full justify-center gap-2" onClick={add} disabled={busy || done} data-testid="fish-add-meal-btn">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UtensilsCrossed className="h-4 w-4" />} {done ? "Added to Common Meals" : "Add to my Common Meals"}
       </button>
-      {catchId && <SuggestMeal catchId={catchId} fish={fish} onMeal={(m) => { setMeal(m); setDone(false); onMeal?.(m); }} />}
-      {plans && <AddToPlan key={meal.name} meal={meal} plans={plans} />}
+      {catchId && <SuggestMeal catchId={catchId} fish={fish} onMeal={(m) => { setMeal(m); setDone(false); setSuggested(true); onMeal?.(m); }} />}
+      {plans && <AddToPlan key={meal.name} meal={meal} plans={plans} glow={suggested} />}
     </Section>
   );
 };

@@ -19,9 +19,9 @@ const TONES = {
 };
 
 // A small pill that hops between Route Planning and Leaving Dock, with the days to departure after it.
-export const HopBubble = ({ icon: Icon, label, onClick, departAt, testId, tone = "navy" }) => (
+export const HopBubble = ({ icon: Icon, label, onClick, departAt, testId, tone = "navy", glow = false }) => (
   <>
-    <button type="button" onClick={onClick} className={`inline-flex h-8 items-center gap-1.5 rounded-full border-2 px-3 text-xs font-extrabold shadow-sm active:scale-95 [transition:background-color_.15s,transform_.1s] ${TONES[tone]}`} data-testid={`${testId}-btn`}>
+    <button type="button" onClick={onClick} className={`inline-flex h-8 items-center gap-1.5 rounded-full border-2 px-3 text-xs font-extrabold shadow-sm active:scale-95 [transition:background-color_.15s,transform_.1s] ${TONES[tone]} ${glow ? "mbp-glow" : ""}`} data-testid={`${testId}-btn`} data-glow={glow || undefined}>
       <Icon className="h-3.5 w-3.5" /> {label}
     </button>
     {daysToGo(departAt) && <span className="text-sm font-bold text-[var(--muted)]" data-testid={`${testId}-days`}>{daysToGo(departAt)}</span>}
