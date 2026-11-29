@@ -1094,7 +1094,8 @@ export default function BoatPrep({ boatId, boats }) {
     setActiveId(id);
     toast.success(`${name} is now a list, and your home list`);
   };
-  // The Magic Fish Whisperer QR: on the skipper's own boat, that list made home, and no Welcome (this time or later).
+  // The Magic Fish Whisperer QR: on the skipper's own boat, that list made home, the boat details folded, and no Welcome (this time or later).
+  const [launched, setLaunched] = useState(false);
   useEffect(() => {
     if (!loaded || !pendingLaunch()) return;
     if (crew || boats.current.model) {
@@ -1103,6 +1104,7 @@ export default function BoatPrep({ boatId, boats }) {
       clearLaunch(); setDialog({ type: "fish" }); return;
     }
     clearLaunch();
+    setLaunched(true);
     sessionStorage.setItem("mbp_welcome_checked", "1");
     api.put("/welcome", { launch: "fish" }).catch(() => {});
     makeFishHome(true);
@@ -1558,7 +1560,7 @@ export default function BoatPrep({ boatId, boats }) {
       {boats.current.charter && !boats.current.charter.returned_at && <CharterTermsDialog key={boats.current.key} boat={boats.current} areas={areas} online={online} forceOpen={charterTerms} />}
       {crew ? <><CrewBanner boat={boat} owner={boats.current.owner_name} /><CrewAgreement boat={boats.current} vessel={boat.vessel || "this boat"} areas={areas} online={online} />
         <div className="flex items-center gap-2"><CrewOrganiseButton onClick={() => setDialog({ type: "organise" })} /><SpeakButton plan={speakPlan} onConfirm={speakDo} className="btn-ghost h-auto min-h-11 gap-2 px-3 py-2 text-[13px] font-bold" testId="crew-speak" /></div><VoyageCard boat={boats.current} online={online} /><GoDecisionCard boat={boats.current} online={online} />{!mealLists.some((l) => l.id === active.id) && <CooksRota lists={mealLists} data={state.data} me={boats.current.my_name || ""} />}</>
-        : <BoatDetails key={boatId} boat={boat} tone={boats.current.model ? boatTone(boats.current) : undefined} onChange={changeBoatField} speak={{ plan: speakPlan, onConfirm: speakDo }} onOrganise={() => setDialog({ type: "organise" })} onHome={() => pickList(homeList.id)} homeName={homeList.name} onTrip={notFor("trip") ? undefined : () => pickList(hopTrip)} onSearch={notFor("find") ? undefined : () => setDialog({ type: "invSearch" })} findHint={findSample.length && dialog?.type !== "invSearch" ? `Now you can click the magnifying glass icon and search for ${findSample.join(" or ")}` : ""} onFish={notFor("fish") || !user.show_fish_icon ? undefined : openFish} onBartender={crew || notFor("provision") || !user.show_bar_icon ? undefined : openBartender} admin={user.is_admin} onMakeKit={makePetKit}
+        : <BoatDetails key={boatId} collapsed={launched} boat={boat} tone={boats.current.model ? boatTone(boats.current) : undefined} onChange={changeBoatField} speak={{ plan: speakPlan, onConfirm: speakDo }} onOrganise={() => setDialog({ type: "organise" })} onHome={() => pickList(homeList.id)} homeName={homeList.name} onTrip={notFor("trip") ? undefined : () => pickList(hopTrip)} onSearch={notFor("find") ? undefined : () => setDialog({ type: "invSearch" })} findHint={findSample.length && dialog?.type !== "invSearch" ? `Now you can click the magnifying glass icon and search for ${findSample.join(" or ")}` : ""} onFish={notFor("fish") || !user.show_fish_icon ? undefined : openFish} onBartender={crew || notFor("provision") || !user.show_bar_icon ? undefined : openBartender} admin={user.is_admin} onMakeKit={makePetKit}
             onMaintSetup={crew ? undefined : () => setTimeout(() => setDialog({ type: "maint", auto: false }), 250)} maintDone={haveMaint.length === MAINT_LISTS.length}
             zone={crew ? undefined : { count: (boats.current.zone_maps || []).length, premium, onUpgrade: () => needPro("Zone maps"),
               hasMap: (boats.current.zone_maps || []).some((m) => m.kind === "overview"), cupboards: Object.keys(areaZones(boats.current, areas)).length > 0, onSetup: () => setSetupOpen(true) }} />}

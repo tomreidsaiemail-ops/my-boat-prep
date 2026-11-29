@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Download, Fish, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FISH_LAUNCH_URL } from "@/lib/launch";
+import { FISH_LAUNCH_URL, FISH_SHARE_URL } from "@/lib/launch";
 
 const APP_URL = "https://myboatprep.com";
 const APP_TEXT = "Boat checklists, Ship's Log and Mayday scripts for skippers. Works offline at sea.";
@@ -21,7 +21,8 @@ const share = async (url, text) => {
 };
 
 // One QR code: on screen, a 2048 px copy for printing, its address, Share link and Download QR for printing.
-const QrPanel = ({ url, label, text, file, testId }) => {
+// shareUrl: the link shared, when it differs from the QR (the Fish Whisperer's, with its own preview picture).
+const QrPanel = ({ url, shareUrl = url, label, text, file, testId }) => {
   const printRef = useRef(null);
   const download = () => {
     const svg = printRef.current?.querySelector("svg");
@@ -53,7 +54,7 @@ const QrPanel = ({ url, label, text, file, testId }) => {
         <QRCodeSVG value={url} size={PRINT_PX} level="H" marginSize={4} fgColor="#000000" bgColor="#ffffff" />
       </div>
       <p className="break-all text-center font-mono text-base font-bold" data-testid={`${testId}-url`}>{label}</p>
-      <button type="button" className="btn-solid h-12 w-full justify-center gap-2" onClick={() => share(url, text)} data-testid={`${testId}-btn`}>
+      <button type="button" className="btn-solid h-12 w-full justify-center gap-2" onClick={() => share(shareUrl, text)} data-testid={`${testId}-btn`}>
         <Share2 className="h-4 w-4" /> Share link
       </button>
       <button type="button" className="btn-ghost h-12 w-full justify-center gap-2" onClick={download} data-testid={`${testId}-download-btn`}>
@@ -92,7 +93,7 @@ export const ShareAppDialog = ({ open, onClose }) => {
             </div>
             <h3 className="font-display text-lg font-extrabold leading-tight" data-testid="share-launch-fish-title">Magic Fish Whisperer Direct Launch</h3>
             <p className="text-sm text-[var(--muted)]">Scanning it opens My Boat Prep with the Magic Fish Whisperer as home, straight to photographing a catch.</p>
-            <QrPanel url={FISH_LAUNCH_URL} label="myboatprep.com/?launch=fish" text={FISH_TEXT} file="magic-fish-whisperer-qr-code.png" testId="share-fish" />
+            <QrPanel url={FISH_LAUNCH_URL} shareUrl={FISH_SHARE_URL} label="myboatprep.com/?launch=fish" text={FISH_TEXT} file="magic-fish-whisperer-qr-code.png" testId="share-fish" />
           </div>
         )}
       </DialogContent>

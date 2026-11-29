@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, CloudOff, Fish, Home, Loader2, MapPin, RotateCcw, Sparkles } from "lucide-react";
+import { Camera, CloudOff, Fish, Home, Loader2, Map as MapIcon, MapPin, RotateCcw, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api, apiError } from "@/lib/api";
 import { shrink } from "@/components/boat/PhotoPicker";
@@ -10,6 +10,7 @@ import { CatchLog } from "@/components/boat/fish/CatchLog";
 import { FishQueue, catchForm } from "@/components/boat/fish/FishQueue";
 import { queueCatch } from "@/lib/fishQueue";
 import { useAuth } from "@/context/AuthContext";
+import { CatchSpotPicker } from "@/components/boat/fish/CatchSpotPicker";
 
 export const FISH_KIND = "fish";
 export const FISH_NAME = "Magic Fish Whisperer";
@@ -38,6 +39,9 @@ export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onL
   const [count, setCount] = useState(null);
   const [logKey, setLogKey] = useState(0);
   const [queueKey, setQueueKey] = useState(0);
+  // Map Pick: where the fish was caught, in place of the GPS ({ lat, lon, text }); kept until that catch is identified or saved.
+  const [spot, setSpot] = useState(null);
+  const [picking, setPicking] = useState(false);
   const { user } = useAuth();
   useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
   // Free plan: how many of the 5 free scans are left.
@@ -59,15 +63,16 @@ export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onL
       when: at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) });
   };
   // Everything the Whisperer needs, captured now: the photo, where and when it was taken, and the boat whose log it goes in.
+  const where = spot || shot?.gps;
   const snapshot = () => ({
     blob: shot.blob, user_id: user?.user_id, taken_at: shot.at, when: shot.when,
-    ...(shot.gps ? { lat: shot.gps.lat, lon: shot.gps.lon, position: shot.gps.text } : {}),
+    ...(where ? { lat: where.lat, lon: where.lon, position: where.text } : {}),
     ...(logParams?.boat_id ? { boat_id: logParams.boat_id, owner_id: logParams.owner_id || "" } : {}),
   });
   const saveForLater = async () => {
     try { await queueCatch(snapshot()); } catch { toast.error("Couldn't save the photo on this phone"); return; }
     toast.success("Saved with its GPS and time. Tap Identify queued catches when you have a signal.", { duration: 3500, position: "top-center" });
-    reset(); setQueueKey((k) => k + 1);
+    reset(); setSpot(null); setQueueKey((k) => k + 1);
   };
   const ask = async () => {
     if (!online) { saveForLater(); return; }
@@ -76,7 +81,7 @@ export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onL
       const { data } = await api.post("/ai/fish", catchForm(snapshot()), { timeout: 150000 });
       if (data.not_fish) toast.error(data.message, { duration: 8000 });
       else {
-        setResult(data.catch); setLogKey((k) => k + 1);
+        setResult(data.catch); setLogKey((k) => k + 1); setSpot(null);
         toast.success(`${data.catch.report.species.common_name} saved to your catch log${data.log_item ? " and the Ship's Log" : ""}`);
         if (data.log_item) onLogged(data.log_item);
       }
@@ -121,9 +126,17 @@ export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onL
               <span className="text-xs font-semibold text-[var(--muted)]">The whole catch, side-on for fish, with your hand or something for scale</span>
             </button>
           )}
-          <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--muted)]" data-testid="fish-gps">
-            <MapPin className="h-4 w-4 shrink-0" /> {(shot ? shot.gps : gps?.status === "ok" ? gps : null) ? `${shot ? "Taken at" : "Using your GPS:"} ${(shot?.gps || gps).text}` : "GPS position unavailable, so local rules will be general"}
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-bold text-[var(--muted)]" data-testid="fish-gps">
+              <MapPin className="h-4 w-4 shrink-0" />
+              {spot ? `MAP Point: ${spot.text}`
+                : (shot ? shot.gps : gps?.status === "ok" ? gps : null) ? `${shot ? "Taken at" : "Using your GPS:"} ${(shot?.gps || gps).text}` : "GPS position unavailable, so local rules will be general"}
+            </p>
+            <button type="button" className="btn-ghost h-9 min-h-0 shrink-0 gap-1 px-3 text-xs" onClick={() => setPicking(true)} disabled={busy} data-testid="fish-map-pick-btn">
+              <MapIcon className="h-4 w-4" /> Map Pick
+            </button>
+          </div>
+          {picking && <CatchSpotPicker start={spot} near={shot?.gps || (gps?.status === "ok" ? gps : null)} onClose={() => setPicking(false)} onConfirm={(p) => { setSpot(p); setPicking(false); }} />}
           <button type="button" className="btn-solid h-12 justify-center gap-2 disabled:opacity-40" onClick={ask} disabled={!shot || busy} data-testid="fish-ask-btn">
             {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Whispering to your catch...</>
               : online ? <><Sparkles className="h-4 w-4" /> Identify my catch</> : <><CloudOff className="h-4 w-4" /> No signal: save to identify later</>}

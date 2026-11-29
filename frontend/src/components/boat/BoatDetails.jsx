@@ -62,9 +62,11 @@ const Summary = ({ boat, onExpand, tone }) => (
 // TODO is fine in the Skipper's phone for now, just like blank.
 const skipperPhoneError = (v) => (/^todo$/i.test((v || "").trim()) ? "" : phoneError(v));
 
-export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Boat Inventory", onTrip, onSearch, onFish, onBartender, admin, speak, onMakeKit, onDetailsClosed, onMaintSetup, maintDone, zone, tone, findHint = "" }) => {
+// collapsed: the Fish Whisperer QR launch folds the details away.
+export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Boat Inventory", onTrip, onSearch, onFish, onBartender, admin, speak, onMakeKit, onDetailsClosed, onMaintSetup, maintDone, zone, tone, findHint = "", collapsed = false }) => {
   const complete = !!(boat.vessel.trim() && boat.callsign.trim() && boat.skipper.trim() && EMAIL_RE.test((boat.log_email || "").trim()));
-  const [open, setOpen] = useState(!complete);
+  const [open, setOpen] = useState(!complete && !collapsed);
+  useEffect(() => { if (collapsed) setOpen(false); }, [collapsed]);
   const [more, setMore] = useState(false);
   const [ask, setAsk] = useState(false);
   const creating = useRef(false);
