@@ -195,7 +195,9 @@ async def fish_meal(catch_id: CatchId, body: MealIn, user: dict = Depends(get_cu
     fish = " ".join(x for x in (sp.get("common_name"), f"({sp['scientific_name']})" if sp.get("scientific_name") else "") if x) or "this fish"
     prompt = (f"Fish or seafood: {fish}.\nThe meal already suggested (give something different): {(r.get('meal') or {}).get('name') or 'none'}.\n"
               f"Suggestion phrase: {_s(body.phrase, 200) or 'anything different'}")
-    meal, left = await _run(user, "fish_meal", prompt, parse_meal, {"name": "Magic Fish Whisperer meal", "count": 1}, MEAL, "The Magic Fish Whisperer")
+    # Free plan: a suggestion counts as one of the 5 free Fish Whisperer scans (then topped-up Magic); Pro uses Magic as usual.
+    take = quota.consume if to_user_out(user).premium else quota.consume_fish
+    meal, left = await _run(user, "fish_meal", prompt, parse_meal, {"name": "Magic Fish Whisperer meal", "count": 1}, MEAL, "The Magic Fish Whisperer", consume=take)
     await db.fish_catches.update_one({"catch_id": catch_id, "user_id": user["user_id"]}, {"$set": {"report.meal": meal}})
     return {"meal": meal, "asks_left": left}
 
