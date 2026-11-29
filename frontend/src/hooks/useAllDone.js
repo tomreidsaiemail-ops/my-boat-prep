@@ -183,15 +183,19 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
       let shipsLog = [...log, entry];
       let keep = legs;
       const trip = folded && legs.length ? foldTrip(shipsLog, legs, [u.name || "Route Plan", u.event].filter(Boolean).join(" - ")) : null;
-      // Once folded the status checks start fresh for the next trip, and archiving it is the next step.
-      const fresh = trip ? { depart: {}, arrive: {}, trip_ended: u.trip_id } : { arrive: arr };
+      // Once folded the Leaving the Dock check starts fresh for the next trip, and archiving it is the next step.
+      // This arrival stays logged (collapsed, with its levels and leg) until the next departure.
+      const fresh = trip ? { depart: {}, arrive: { ...arr, leg: arr.leg || { start: lb.route_start, dest: lb.route_dest, ...(ld.levels ? { levels: ld.levels } : {}) } }, trip_ended: u.trip_id } : { arrive: arr };
       if (trip) { shipsLog = trip; keep = []; }
       const list = s.data[listId] || [];
       const ticks = kind ? stampTicks(list, list.map((i) => ({ ...i, checked: arrivalTicks(list, kind.key).has(i.id) })), tickedBy) : tickAll(list, tickedBy, arriveSkip(listId, list));
       // The Route Plan keeps its estimate and shows the latest actual arrival under it.
       const actual = !u.trip_id ? {} : u.trip_id === DEFAULT_TRIP ? { weather: { ...(b.weather || {}), actual_finish_at: finish } }
         : { trips: { ...(b.trips || {}), [u.trip_id]: { ...(b.trips?.[u.trip_id] || {}), weather: { ...(b.trips?.[u.trip_id]?.weather || {}), actual_finish_at: finish } } } };
-      return { ...s, boat: { ...b, ...actual, ...(u.trip_id ? { legs: { ...(b.legs || {}), [u.trip_id]: keep } } : {}), ...fresh, underway: {}, last_levels: a.levels || b.last_levels || {} }, data: { ...s.data, [listId]: ticks, shipsLog } };
+      const boat = { ...b, ...actual, ...(u.trip_id ? { legs: { ...(b.legs || {}), [u.trip_id]: keep } } : {}), ...fresh, underway: {}, last_levels: a.levels || b.last_levels || {} };
+      // Folded: the copy's signature as the Arrival status check now sees it, so it doesn't read as changed.
+      if (trip) { const fb = legBoat(boat); boat.arrive = { ...boat.arrive, log_sig: arrivalSummary(fb, fb.depart || {}, boat.arrive, arrivalUsage(fb, fb.depart || {}, boat.arrive), "", listName) }; }
+      return { ...s, boat, data: { ...s.data, [listId]: ticks, shipsLog } };
     });
     toast.success(folded ? "Arrival logged. The trip is grouped in the Ship's Log, with a folder per leg" : "Arrival logged in the Ship's Log");
     if (trackingOn && online) {
