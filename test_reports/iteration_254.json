@@ -1,0 +1,32 @@
+{
+  "summary": "Tested Open On Home, the MFW QR launch (?launch=fish), the Share the app tabs and the Free plan Fish Whisperer (backend unit check plus the simulated magic-limit dialog). Backend: 6/6 pytest pass. Frontend: QR launch works for test-user-pro (existing skipper), test-welcome-new (new skipper with Behave Like First Time) and from the Model Vessel. Share dialog fits 390px, and the downloaded PNG decodes to https://myboatprep.com/?launch=fish. Open On Home works on reload. ONE REGRESSION: a cupboard QR scan no longer opens Boat Inventory when the home list is something else, and the cupboard scan is lost.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BoatPrep homeOpened effect (line ~602-607) + InventoryList QR effect (line ~478-487)", "issue": "REGRESSION: cupboard QR scan (/?scan_area=..&b=main&o=test-user-pro) with home_list=leavingDock (and again with home=MFW) opens the home list, not Boat Inventory, and the cupboard scan never opens. Reproduced 2/2. RCA: React runs child effects before parent effects in the same commit. When `loaded` becomes true, InventoryList's effect (the child, mounted because line 581 set Boat Inventory active) runs first and calls clearQr(). Then the parent's homeOpened effect sees pendingQr() === null and calls setActiveId(homeList.id). InventoryList unmounts and its qrArea scan dialog is lost. Fix: read pendingQr() at mount, e.g. `const qrAtStart = useRef(!!pendingQr())`, and use `if (!qrAtStart.current) setActiveId(homeList.id)`, or check the qr in the line-581 mount effect and set homeOpened.current = true there.", "selector": "[data-testid=list-selector]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Pro plan dialog opened from magic-limit-upgrade-btn", "issues": ["It says 'Magic Fish Whisperer is a Pro feature.', but Free users now get 5 free scans. Use different wording for this reason (e.g. 'More Magic Fish Whisperer scans come with Pro')."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_launch_fish_free.py", "/app/test_reports/pytest/launch_fish.xml"],
+  "action_items": [
+    "Fix the cupboard QR regression: the homeOpened effect must use a pendingQr value read at mount, because InventoryList's child effect clears the QR before the parent effect runs",
+    "Change the askUpgrade('Magic Fish Whisperer') wording so it doesn't say the Whisperer is Pro-only"
+  ],
+  "critical_code_review_comments": [
+    "BoatPrep.jsx homeOpened: child-before-parent effect order makes pendingQr() unreliable at `loaded` time (see ui_bugs).",
+    "launch effect: if the user has no own boat (crew-only), the launch is cleared and only the Fish dialog opens. welcome.launch is not saved, so Welcome can still open by itself. Probably acceptable, but it isn't documented.",
+    "first_time_reset (Behave Like First Time) unsets the whole welcome doc, including welcome.launch, on every open. This is expected for that tag, but the 'no Welcome on later starts' rule can't be checked with test-welcome-new.",
+    "quota_exceeded_handler: the default detail is overridden by **info, so the fish detail and pro_offer reach the client correctly (verified in a unit test).",
+    "BoatPrep.jsx is 1819 lines; it should be split into smaller files."
+  ],
+  "updated_files": ["/app/backend/tests/test_launch_fish_free.py"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "90% (cupboard QR exception for Open On Home fails)"},
+  "seed_data_creation": "None. Temporary changes were restored: test-user-pro/main home_list back to boatInventory and the created fish list (custom_1795925476749) plus its data key removed. test-welcome-new/main home_list back to welcome, the fish list custom_1795925544509 removed and the welcome doc unset (it had none before). test-user-pro welcome.launch unset (home_set stays true, as before). test-user-free welcome restored by a pytest fixture. A throwaway magic_quota doc for TEST_fish_quota_user was created and deleted. test-welcome-new last-boat was set to model_vessel during testing (Behave Like First Time refreshes it).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Verified: ?launch=fish is removed from the URL and stored in mbp_launch, then cleared after the boat loads. The fish list is created once and reused on a second launch (DB had 1 fish-kind entry). It becomes home and the active list (fish-list shown), with the toast. GET /api/welcome then returns launch:'fish', auto:false, and Welcome does not open even after sessionStorage is cleared and the page reloaded. Welcome can still be picked from list-selector. A launch from the Model Vessel switches to the own boat. A new skipper with an empty vessel/callsign gets no Welcome and no first prompt. Share dialog: all testids present, download file magic-fish-whisperer-qr-code.png (2048px, decoded with cv2), Share link copies to clipboard on desktop. magic-limit with pro_offer shows the title, text, Buy +50 and an Upgrade button that opens the Pro dialog; without pro_offer there's no Upgrade button. Not tested: fish-free-left on a real non-Pro account (all accounts are Pro through the launch offer), crew-only launch path, real fish identification.",
+  "rca of the issue": "Cupboard QR: InventoryList (child) consumes and clears mbp_qr_scan in its [loaded] effect before BoatPrep's (parent) [loaded] homeOpened effect checks pendingQr(), so the home list replaces Boat Inventory. Repro: set user_boats.boat.home_list='leavingDock' for test-user-pro/main, open /?scan_area=amvr1vpa6f5jn&b=main&o=test-user-pro, and Leaving Dock opens with no scan dialog. Mitigation: capture the QR presence at mount in a ref."
+}

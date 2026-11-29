@@ -599,11 +599,13 @@ export default function BoatPrep({ boatId, boats }) {
   // The Model Skipper never sees Welcome: their home list instead (Boat Inventory if that is Welcome).
   useEffect(() => { if (masterSkipper && active.id === "welcome") setActiveId(homeList.id === "welcome" ? INVENTORY_LIST.id : homeList.id); }, [masterSkipper, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Each start (and boat switch) opens the skipper's home list; a cupboard QR scan opens Boat Inventory instead.
+  // Read at the first render: Boat Inventory clears the cupboard scan in its own effect before this one runs.
+  const qrAtStart = useRef(!!pendingQr());
   const homeOpened = useRef(false);
   useEffect(() => {
     if (!loaded || crew || homeOpened.current) return;
     homeOpened.current = true;
-    if (!pendingQr()) setActiveId(homeList.id);
+    if (!qrAtStart.current) setActiveId(homeList.id);
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const setHome = () => {
     if (homeList.id === active.id) { toast.info(`${active.name} is already your home list`); return; }
@@ -922,9 +924,16 @@ export default function BoatPrep({ boatId, boats }) {
     if (folded.includes(res.headId)) setFold(res.headId, false);
     return true;
   };
-  const pickMeal = (item) => {
+  // + on a meal (scroll: true, to its Add) or tapping the meal itself fills in its name, recipe and group.
+  const pickMeal = (item, scroll = true) => {
     const k = items.findIndex((i) => i.id === item.id);
-    setMealPick({ list: active.id, name: mealNameOf(item.label), recipe: String(items[k + 1]?.label || "").trim().slice(1, -1).trim(), type: item.meal_type || "" });
+    setMealPick({ list: active.id, name: String(item.label || "").trim(), recipe: String(items[k + 1]?.label || "").trim().slice(1, -1).trim(), type: item.meal_type || "", scroll });
+  };
+  const mealPlanOn = () => canEditList && planIds.includes(active.id);
+  const tapItem = (id) => {
+    toggle(id);
+    const item = items.find((i) => i.id === id);
+    if (mealPlanOn() && item && isMealHead(items, id)) pickMeal(item, false);
   };
   // Roles (not the group headings) in the Crew Roles list carry a Role Briefing.
   const isRoleItem = (item) => {
@@ -1497,10 +1506,10 @@ export default function BoatPrep({ boatId, boats }) {
       {listSearch && items.length > 0 && <ListSearch value={listQuery} onChange={setListQuery} shown={shown.length} total={shownByArea.length} placeholder={`Search ${active.name}`} testId="checklist-search" />}
       {(areaFilter || listQ) && shown.length === 0 ? <p className="rounded-lg border-[1.5px] border-[var(--line)] bg-white p-4 text-sm text-[var(--muted)]" data-testid="area-filter-empty">{listQ ? "No items match your search." : "No items in this area."}</p> : (
       <Checklist items={logOn ? logFolders.visible : active.id === "provisions" ? withProvShoppers(shown, provWho) : shown} depthOf={logOn ? logFolders.depthOf : undefined} folderRow={logOn ? logFolders.folderRow : undefined} labelFor={labelFor} logPhotoUrl={active.id === "shipsLog" ? weatherUrl(boats.current.boat_id, crew ? boats.current.owner_id : null) : undefined} emergency={EMERGENCY[active.id]} tickOnly={!canEditList} photos={ITEM_PHOTO_LISTS.includes(active.id) ? itemPhotos : null} areaOf={premium ? areaName : undefined} picks={CREW_ROLES.test(active.name.trim())}
-        onToggle={toggle} onTickAll={crew || active.id === "shipsLog" || EMERGENCY[active.id] || /crew roles/i.test(active.name) ? undefined : tickAll} onDelete={askRemove} onEdit={(item) => { if (guard()) { setEditArea(item.area && areaName(item) ? item.area : ""); setEditMeal(null); setEditCook(null); if (isMealHead(items, item.id)) loadCooks(); setEditBriefing(fillDetails(item.briefing || "", boat)); setEditEventAt(active.id === "shipsLog" && loggedAt(item) ? toLocalInput(eventAt(item)) : ""); setDialog({ type: "edit", item }); } }} onDeleteList={askDeleteList}
+        onToggle={tapItem} onTickAll={crew || active.id === "shipsLog" || EMERGENCY[active.id] || /crew roles/i.test(active.name) ? undefined : tickAll} onDelete={askRemove} onEdit={(item) => { if (guard()) { setEditArea(item.area && areaName(item) ? item.area : ""); setEditMeal(null); setEditCook(null); if (isMealHead(items, item.id)) loadCooks(); setEditBriefing(fillDetails(item.briefing || "", boat)); setEditEventAt(active.id === "shipsLog" && loggedAt(item) ? toLocalInput(eventAt(item)) : ""); setDialog({ type: "edit", item }); } }} onDeleteList={askDeleteList}
         ordering={ordering && !areaFilter && !listQ && active.id !== "shipsLog"} outline={!areaFilter && !listQ} onFlag={flag} onMove={move} onPlace={place} onPlacePath={placePath} onIndent={indent} folded={folded} onFold={setFold}
         mine={active.id === "provisions" && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === tripShop?.id && myShopName ? (i) => myAisleIds.has(i.id) : undefined}
-        onMealPick={canEditList && planIds.includes(active.id) ? pickMeal : undefined}
+        onMealPick={mealPlanOn() ? pickMeal : undefined}
         clamp={active.id === "shipsLog" ? { open: logOpen, toggle: (id) => setLogOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])) } : null} logTime={active.id === "shipsLog" ? logWhen : undefined} />)}
       {!crew && ordering && areaFilter && <p className="text-sm font-semibold text-[var(--muted)]" data-testid="ordering-filter-note">Clear the area filter to reorder items.</p>}
       {active.id === "provisions" && tripShop && !areaFilter && !listQ && <MealPlanExtras rows={shopRows} onOpen={() => pickList(tripShop.id)} />}

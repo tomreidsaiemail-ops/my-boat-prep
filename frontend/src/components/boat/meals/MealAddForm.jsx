@@ -19,6 +19,7 @@ export const MealAddForm = ({ onAdd, pick, ...toggles }) => {
     if (!pick) return;
     setMeal({ group: MEAL_GROUPS.some(([k]) => k === pick.type) ? pick.type : "dinner", name: pick.name, recipe: pick.recipe });
     setIng(""); setAlert("");
+    if (!pick.scroll) return;
     form.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     setTimeout(() => ingRef.current?.focus({ preventScroll: true }), 400);
   }, [pick]);
@@ -46,7 +47,7 @@ export const MealAddForm = ({ onAdd, pick, ...toggles }) => {
         <button type="submit" className="btn-solid px-6" data-testid="add-item-submit-btn">Add</button>
       </div>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs text-[var(--muted)]" data-testid="meal-add-note">Add keeps the meal and recipe for its next ingredient. Tap + on a meal in the list to add to it.</p>
+        <p className="text-xs text-[var(--muted)]" data-testid="meal-add-note">Add keeps the meal and recipe for its next ingredient. Tap a meal in the list (or its +) to add to it.</p>
         {(meal.name || meal.recipe) && <button type="button" className="shrink-0 text-xs font-bold text-[var(--blue)] underline" onClick={() => { setMeal(EMPTY); setIng(""); }} data-testid="meal-add-new-btn">New meal</button>}
       </div>
     </form>
