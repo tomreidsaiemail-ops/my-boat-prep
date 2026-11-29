@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Check, ExternalLink, Fish, Loader2, MapPin, Ruler, UtensilsCrossed } from "lucide-react";
 import { api, API, apiError } from "@/lib/api";
@@ -40,6 +40,8 @@ const AddToPlan = ({ meal, plans }) => {
   const tonight = plans.lists.find((l) => l.name.trim().toLowerCase() === TONIGHT.toLowerCase());
   const [pick, setPick] = useState(tonight?.id || NEW_PLAN);
   const [added, setAdded] = useState([]);
+  // Another report made Tonight's meal plan meanwhile: pick it instead of the (new) option that's gone.
+  useEffect(() => { if (tonight && pick === NEW_PLAN) setPick(tonight.id); }, [tonight?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = pick === NEW_PLAN ? { name: TONIGHT } : plans.lists.find((l) => l.id === pick);
   const done = added.includes(pick);
   const add = () => {
