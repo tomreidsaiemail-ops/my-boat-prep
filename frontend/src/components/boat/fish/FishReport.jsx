@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ExternalLink, Fish, Loader2, MapPin, Ruler, UtensilsCrossed } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Fish, Loader2, MapPin, Ruler, UtensilsCrossed } from "lucide-react";
 import { api, API, apiError } from "@/lib/api";
 import { localWhen } from "@/lib/timeAgo";
 import { ShareCatchButton } from "@/components/boat/fish/ShareCatchButton";
@@ -32,7 +32,38 @@ export const sizeText = (size, imperial) => {
   return out.join(" · ");
 };
 
-const AddToMeals = ({ meal, fish }) => {
+const TONIGHT = "Tonight's meal plan";
+const NEW_PLAN = "__new";
+
+// Add to Meal Plan: any Meal Plan list, or "(new) Tonight's meal plan" holding just this fish.
+const AddToPlan = ({ meal, plans }) => {
+  const tonight = plans.lists.find((l) => l.name.trim().toLowerCase() === TONIGHT.toLowerCase());
+  const [pick, setPick] = useState(tonight?.id || NEW_PLAN);
+  const [added, setAdded] = useState([]);
+  const target = pick === NEW_PLAN ? { name: TONIGHT } : plans.lists.find((l) => l.id === pick);
+  const done = added.includes(pick);
+  const add = () => {
+    if (!target) return;
+    const id = plans.onAdd(target.id ? { id: target.id } : target, { name: meal.name, recipe: meal.recipe || "", ingredients: meal.ingredients || [], meal_type: meal.meal_type || "dinner" });
+    if (id) { setAdded((a) => [...a, pick, id]); setPick(id); }
+  };
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="fish-plan">
+      <label htmlFor="fish-plan-select" className="field-label">Add to Meal Plan:</label>
+      <div className="flex gap-2">
+        <select id="fish-plan-select" value={pick} onChange={(e) => setPick(e.target.value)} className="field-input min-w-0 flex-1" data-testid="fish-plan-select">
+          {!tonight && <option value={NEW_PLAN}>(new) {TONIGHT}</option>}
+          {plans.lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+        <button type="button" className="btn-solid h-11 shrink-0 gap-1.5 px-4" onClick={add} disabled={done || !target} data-testid="fish-plan-add-btn">
+          {done ? <><Check className="h-4 w-4" /> Added</> : "Add"}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const AddToMeals = ({ meal, fish, plans }) => {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   if (!meal?.name) return null;
@@ -52,12 +83,13 @@ const AddToMeals = ({ meal, fish }) => {
       <button type="button" className="btn-solid h-11 w-full justify-center gap-2" onClick={add} disabled={busy || done} data-testid="fish-add-meal-btn">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UtensilsCrossed className="h-4 w-4" />} {done ? "Added to Common Meals" : "Add to my Common Meals"}
       </button>
+      {plans && <AddToPlan meal={meal} plans={plans} />}
     </Section>
   );
 };
 
 // The Magic Fish Whisperer's report for one catch.
-export const FishReport = ({ c, imperial, preview }) => {
+export const FishReport = ({ c, imperial, preview, plans }) => {
   const r = c.report;
   const sp = r.species;
   const shell = r.kind === "shellfish";
@@ -119,7 +151,7 @@ export const FishReport = ({ c, imperial, preview }) => {
         <p className="font-bold" data-testid="fish-sushi-verdict">{shell ? (r.sushi.suitable ? "Can be eaten raw when gathered safely" : "Cook it, don't eat it raw") : r.sushi.suitable ? "Suitable for sushi" : "Not recommended for sushi"}</p>
         {r.sushi.why && <p>{r.sushi.why}</p>}
       </Section>
-      <AddToMeals meal={r.meal} fish={sp.common_name} />
+      <AddToMeals meal={r.meal} fish={sp.common_name} plans={plans} />
     </div>
   );
 };

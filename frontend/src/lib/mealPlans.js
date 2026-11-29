@@ -32,6 +32,29 @@ export const cookOf = (label) => (String(label || "").match(COOK_RE)?.[1] || "")
 export const withCook = (label, cook) => `${String(label || "").replace(COOK_RE, "")}${cook ? ` (Cook: ${cook})` : ""}`;
 
 const RECIPE = /^\s*\[.*\]\s*$/s;
+export const mealNameOf = (label) => String(label || "").replace(/^\s*\d+[.)]\s*/, "").replace(COOK_RE, "").trim();
+
+// Meal Plan Add: a meal not on the list yet gets its numbered heading and [recipe] line (and the ingredient, if any);
+// a meal already there gets the ingredient after its last line, and its group and recipe updated when changed.
+export const addToMeal = (items, { group, name, recipe, ingredient }, id) => {
+  const key = name.trim().toLowerCase();
+  const k = items.findIndex((it, i) => !it.indent && items[i + 1]?.indent && RECIPE.test(items[i + 1].label || "") && mealNameOf(it.label).toLowerCase() === key);
+  if (k < 0) {
+    const n = Math.max(0, ...items.filter((it) => !it.indent).map((it) => Number(String(it.label).match(/^\s*(\d+)[.)]/)?.[1] || 0))) + 1;
+    const rows = mealItems({ name: name.trim(), recipe: recipe.trim(), ingredients: ingredient ? [ingredient] : [], meal_type: group }, n, id);
+    return { items: [...items, ...rows], headId: id, created: true };
+  }
+  let end = k + 1;
+  while (items[end + 1]?.indent) end += 1;
+  const meal = mealNameOf(items[k].label);
+  if (ingredient && items.slice(k + 2, end + 1).some((s) => String(s.label).trim().toLowerCase() === ingredient.toLowerCase())) return { error: `${ingredient} is already in ${meal}` };
+  const { meal_type_auto: _a, ...typed } = items[k];
+  const head = group && group !== items[k].meal_type ? { ...typed, meal_type: group } : items[k];
+  const rec = recipe.trim() && `[${recipe.trim()}]` !== String(items[k + 1].label).trim() ? { ...items[k + 1], label: `[${recipe.trim()}]` } : items[k + 1];
+  if (!ingredient && head === items[k] && rec === items[k + 1]) return { error: `Type an ingredient to add to ${meal}` };
+  const add = ingredient ? [{ id, label: ingredient, checked: false, indent: true }] : [];
+  return { items: [...items.slice(0, k), head, rec, ...items.slice(k + 2, end + 1), ...add, ...items.slice(end + 1)], headId: items[k].id };
+};
 export const cooksRota = (lists, data) => {
   const by = new Map();
   lists.forEach((l) => (data[l.id] || []).forEach((it, k, arr) => {

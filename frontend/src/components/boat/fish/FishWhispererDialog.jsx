@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, CloudOff, Fish, Loader2, MapPin, RotateCcw, Sparkles } from "lucide-react";
+import { Camera, CloudOff, Fish, Home, Loader2, MapPin, RotateCcw, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api, apiError } from "@/lib/api";
 import { shrink } from "@/components/boat/PhotoPicker";
@@ -11,6 +11,9 @@ import { FishQueue, catchForm } from "@/components/boat/fish/FishQueue";
 import { queueCatch } from "@/lib/fishQueue";
 import { useAuth } from "@/context/AuthContext";
 
+export const FISH_KIND = "fish";
+export const FISH_NAME = "Magic Fish Whisperer";
+
 const HELP = [
   "The Magic Fish Whisperer... is here to help you figure the species of fish you have caught and to use your GPS and give you some local fishing knowledge.",
   "In particular, The Magic Fish Whisperer, will give you important information sources to help you to stay informed.",
@@ -18,12 +21,15 @@ const HELP = [
   "Always double check with your local authorities but The Magic Fish Whisperer can help get you started the right questions to ask. It will give you a good estimate of fish length, and an estimated weight.",
 ];
 
+const TAB = "h-10 min-w-0 flex-1 rounded-md px-1 text-xs font-bold leading-tight sm:text-sm [transition:background-color_.15s]";
 const Tab = ({ on, onClick, testId, children }) => (
   <button type="button" onClick={onClick} aria-pressed={on} data-testid={testId}
-    className={`h-10 flex-1 rounded-md text-sm font-bold [transition:background-color_.15s] ${on ? "bg-[var(--navy)] text-white" : "bg-white text-[var(--navy)] hover:bg-slate-50"}`}>{children}</button>
+    className={`${TAB} ${on ? "bg-[var(--navy)] text-white" : "bg-white text-[var(--navy)] hover:bg-slate-50"}`}>{children}</button>
 );
 
-export const FishWhispererDialog = ({ open, online, gps, imperial, helpItems, logParams, onLogged, onClose }) => {
+// The Whisperer itself: in its window, or as the Magic Fish Whisperer list. onMakeHome: the 4th button (that list, made home).
+// plans: { lists, onAdd } for Add to Meal Plan. onBusy: told while a photo is being identified.
+export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onLogged, plans, onMakeHome, onBusy }) => {
   const input = useRef(null);
   const [tab, setTab] = useState("new");
   const [shot, setShot] = useState(null);
@@ -33,8 +39,8 @@ export const FishWhispererDialog = ({ open, online, gps, imperial, helpItems, lo
   const [logKey, setLogKey] = useState(0);
   const [queueKey, setQueueKey] = useState(0);
   const { user } = useAuth();
+  useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
   const reset = () => { if (shot?.preview) URL.revokeObjectURL(shot.preview); setShot(null); setResult(null); };
-  const close = () => { if (busy) return; reset(); setTab("new"); onClose(); };
   const pick = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -74,50 +80,65 @@ export const FishWhispererDialog = ({ open, online, gps, imperial, helpItems, lo
     } finally { setBusy(false); }
   };
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+    <>
+      <MagicHelp storageKey="mbp_help_fish" title="How the Magic Fish Whisperer works" items={helpItems} fallback={HELP} testId="fish-help" />
+      <div className="flex gap-1 rounded-lg bg-[var(--panel)] p-1">
+        <Tab on={tab === "new"} onClick={() => setTab("new")} testId="fish-tab-new">New catch</Tab>
+        <Tab on={tab === "log"} onClick={() => setTab("log")} testId="fish-tab-log">Catch log{count ? ` (${count})` : ""}</Tab>
+        <Tab on={tab === "map"} onClick={() => setTab("map")} testId="fish-tab-map">Catch map</Tab>
+        {onMakeHome && (
+          <button type="button" onClick={onMakeHome} disabled={busy} data-testid="fish-make-home-btn"
+            className={`${TAB} inline-flex items-center justify-center gap-1 bg-white text-[var(--navy)] hover:bg-slate-50 disabled:opacity-40`}>
+            <Home className="h-4 w-4 shrink-0" /> Make MFW Home
+          </button>
+        )}
+      </div>
+      {tab === "new" && <FishQueue userId={user?.user_id} online={online} imperial={imperial} refreshKey={queueKey} onLogged={onLogged} onIdentified={() => setLogKey((k) => k + 1)} />}
+      <div className={tab === "new" ? "hidden" : ""}><CatchLog online={online} imperial={imperial} refreshKey={logKey} onCount={setCount} view={tab === "map" ? "map" : "list"} plans={plans} /></div>
+      {tab === "new" && (result ? (
+        <>
+          <FishReport c={result} imperial={imperial} preview={shot?.preview} plans={plans} />
+          <button type="button" className="btn-ghost h-12 justify-center gap-2" onClick={reset} data-testid="fish-another-btn"><Camera className="h-4 w-4" /> Photo another fish</button>
+        </>
+      ) : (
+        <>
+          <input ref={input} type="file" accept="image/*" className="hidden" onChange={pick} data-testid="fish-photo-input" />
+          {shot ? (
+            <div className="flex flex-col gap-2" data-testid="fish-photo-preview">
+              <img src={shot.preview} alt="Your catch" className="max-h-72 w-full rounded-lg border-[1.5px] border-[var(--line)] object-contain" />
+              <button type="button" className="btn-ghost h-10 justify-center gap-1.5 text-sm" onClick={() => input.current?.click()} disabled={busy} data-testid="fish-retake-btn"><RotateCcw className="h-4 w-4" /> Retake or choose another</button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => input.current?.click()} data-testid="fish-photo-btn"
+              className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--navy)]/40 bg-slate-50 px-4 text-center text-sm font-bold [transition:background-color_.15s] hover:bg-sky-50">
+              <Camera className="h-10 w-10" /> Tap to take or choose a photo of your fish or shellfish
+              <span className="text-xs font-semibold text-[var(--muted)]">The whole catch, side-on for fish, with your hand or something for scale</span>
+            </button>
+          )}
+          <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--muted)]" data-testid="fish-gps">
+            <MapPin className="h-4 w-4 shrink-0" /> {(shot ? shot.gps : gps?.status === "ok" ? gps : null) ? `${shot ? "Taken at" : "Using your GPS:"} ${(shot?.gps || gps).text}` : "GPS position unavailable, so local rules will be general"}
+          </p>
+          <button type="button" className="btn-solid h-12 justify-center gap-2 disabled:opacity-40" onClick={ask} disabled={!shot || busy} data-testid="fish-ask-btn">
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Whispering to your catch...</>
+              : online ? <><Sparkles className="h-4 w-4" /> Identify my catch</> : <><CloudOff className="h-4 w-4" /> No signal: save to identify later</>}
+          </button>
+        </>
+      ))}
+    </>
+  );
+};
+
+export const FishWhispererDialog = ({ open, onClose, ...props }) => {
+  const busy = useRef(false);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy.current && onClose()}>
       <DialogContent className="flex max-h-[94vh] w-[calc(100%-1rem)] max-w-lg flex-col gap-3 overflow-y-auto rounded-lg border-2 border-[var(--navy)] p-4" data-testid="fish-dialog"
         onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display text-xl font-extrabold uppercase tracking-tight"><Fish className="h-5 w-5" /> Magic Fish Whisperer...</DialogTitle>
           <DialogDescription className="sr-only">Photo your catch and the Magic Fish Whisperer names the species and gives local fishing advice.</DialogDescription>
         </DialogHeader>
-        <MagicHelp storageKey="mbp_help_fish" title="How the Magic Fish Whisperer works" items={helpItems} fallback={HELP} testId="fish-help" />
-        <div className="flex gap-1 rounded-lg bg-[var(--panel)] p-1">
-          <Tab on={tab === "new"} onClick={() => setTab("new")} testId="fish-tab-new">New catch</Tab>
-          <Tab on={tab === "log"} onClick={() => setTab("log")} testId="fish-tab-log">Catch log{count ? ` (${count})` : ""}</Tab>
-          <Tab on={tab === "map"} onClick={() => setTab("map")} testId="fish-tab-map">Catch map</Tab>
-        </div>
-        {tab === "new" && <FishQueue userId={user?.user_id} online={online} imperial={imperial} refreshKey={queueKey} onLogged={onLogged} onIdentified={() => setLogKey((k) => k + 1)} />}
-        <div className={tab === "new" ? "hidden" : ""}><CatchLog online={online} imperial={imperial} refreshKey={logKey} onCount={setCount} view={tab === "map" ? "map" : "list"} /></div>
-        {tab === "new" && (result ? (
-          <>
-            <FishReport c={result} imperial={imperial} preview={shot?.preview} />
-            <button type="button" className="btn-ghost h-12 justify-center gap-2" onClick={reset} data-testid="fish-another-btn"><Camera className="h-4 w-4" /> Photo another fish</button>
-          </>
-        ) : (
-          <>
-            <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" onChange={pick} data-testid="fish-photo-input" />
-            {shot ? (
-              <div className="flex flex-col gap-2" data-testid="fish-photo-preview">
-                <img src={shot.preview} alt="Your catch" className="max-h-72 w-full rounded-lg border-[1.5px] border-[var(--line)] object-contain" />
-                <button type="button" className="btn-ghost h-10 justify-center gap-1.5 text-sm" onClick={() => input.current?.click()} disabled={busy} data-testid="fish-retake-btn"><RotateCcw className="h-4 w-4" /> Retake</button>
-              </div>
-            ) : (
-              <button type="button" onClick={() => input.current?.click()} data-testid="fish-photo-btn"
-                className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--navy)]/40 bg-slate-50 px-4 text-center text-sm font-bold [transition:background-color_.15s] hover:bg-sky-50">
-                <Camera className="h-10 w-10" /> Tap to take a photo of your fish or shellfish
-                <span className="text-xs font-semibold text-[var(--muted)]">The whole catch, side-on for fish, with your hand or something for scale</span>
-              </button>
-            )}
-            <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--muted)]" data-testid="fish-gps">
-              <MapPin className="h-4 w-4 shrink-0" /> {(shot ? shot.gps : gps?.status === "ok" ? gps : null) ? `${shot ? "Taken at" : "Using your GPS:"} ${(shot?.gps || gps).text}` : "GPS position unavailable, so local rules will be general"}
-            </p>
-            <button type="button" className="btn-solid h-12 justify-center gap-2 disabled:opacity-40" onClick={ask} disabled={!shot || busy} data-testid="fish-ask-btn">
-              {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Whispering to your catch...</>
-                : online ? <><Sparkles className="h-4 w-4" /> Identify my catch</> : <><CloudOff className="h-4 w-4" /> No signal: save to identify later</>}
-            </button>
-          </>
-        ))}
+        <FishWhisperer {...props} onBusy={(b) => { busy.current = b; }} />
       </DialogContent>
     </Dialog>
   );

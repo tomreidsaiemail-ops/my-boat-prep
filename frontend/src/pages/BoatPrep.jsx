@@ -89,7 +89,8 @@ import { InventoryList } from "@/components/boat/InventoryList";
 import { InventoryLocked } from "@/components/boat/InventoryLocked";
 import { AreaFilter, AreaPicker, NO_AREA } from "@/components/boat/AreaFilter";
 import { ListSearch, searchableList } from "@/components/boat/ListSearch";
-import { FishWhispererDialog } from "@/components/boat/fish/FishWhispererDialog";
+import { FISH_KIND, FISH_NAME, FishWhisperer, FishWhispererDialog } from "@/components/boat/fish/FishWhispererDialog";
+import { MealAddForm } from "@/components/boat/meals/MealAddForm";
 import { areaZones, boatZones } from "@/lib/zoneColours";
 import { withZoneDefaults } from "@/lib/zoneDefaults";
 import { pendingQr, qrBoatKey } from "@/lib/qrScan";
@@ -133,7 +134,7 @@ import { DoctorAsk } from "@/components/boat/DoctorAsk";
 import { MagicPanel } from "@/components/boat/MagicPanel";
 import { MagicDoctorIcon } from "@/components/boat/MagicDoctorIcon";
 import { NavigatorAsk } from "@/components/boat/NavigatorAsk";
-import { MPA_KIND, MPA_NAME, OLD_MPA_NAME, isMealHead, mealPlanLists, tripShopList } from "@/lib/mpa";
+import { MPA_KIND, MPA_NAME, OLD_MPA_NAME, isMealHead, mealPlanLists, planListIds, tripShopList } from "@/lib/mpa";
 import { CheckCircle2, Navigation2, ClipboardCheck, Flag, Home, Route, ShoppingBasket, ShoppingCart, Sparkles, Trash2, User } from "lucide-react";
 import { HopBubble } from "@/components/boat/navigator/HopBubble";
 import { RouteBubble, firstLeg } from "@/components/boat/navigator/PlannedRouteView";
@@ -174,7 +175,7 @@ import { ShopScanDialog } from "@/components/boat/stores/ShopScanDialog";
 import { CreateListOptions } from "@/components/boat/CreateListOptions";
 import { CommonMealsDialog } from "@/components/boat/meals/CommonMealsDialog";
 import { MagicMealPlanDialog } from "@/components/boat/meals/MagicMealPlanDialog";
-import { cookOf, magicMealName, mealItems, planItems, withCook } from "@/lib/mealPlans";
+import { addToMeal, cookOf, magicMealName, mealItems, mealNameOf, planItems, uniqueName, withCook } from "@/lib/mealPlans";
 import { CooksRota } from "@/components/boat/meals/CooksRota";
 import { CookPicker } from "@/components/boat/meals/CookPicker";
 import { bulkMove, canTakeItems } from "@/lib/bulkMove";
@@ -331,6 +332,8 @@ export default function BoatPrep({ boatId, boats }) {
   const [areaFilter, setAreaFilter] = useState("");
   const [editArea, setEditArea] = useState("");
   const [editMeal, setEditMeal] = useState(null);
+  // A meal tapped (+) in a Meal Plan list, filled into its Add: { list, name, recipe, type }.
+  const [mealPick, setMealPick] = useState(null);
   const [editCook, setEditCook] = useState(null);
   const [editBriefing, setEditBriefing] = useState("");
   const [editEventAt, setEditEventAt] = useState("");
@@ -414,6 +417,9 @@ export default function BoatPrep({ boatId, boats }) {
   const data = { ...state.data, [TIPS_ID]: tips, ...mediaData, [INVENTORY_LIST.id]: inventoryLines, [FAQ_ID]: faq.map((f) => ({ id: f.id, label: faqLabel(f) })) };
   const allLists = [...registry, INVENTORY_LIST, TIPS_LIST, ...MEDIA_LISTS, FAQ_LIST];
   const mealLists = mealPlanLists(registry, state.data);
+  // Meal Plan lists: the 3-row Add (group and meal name, recipe, ingredient), and Add to Meal Plan on a Fish Whisperer meal.
+  const planIds = planListIds(registry, state.data);
+  const planTargets = registry.filter((l) => planIds.includes(l.id)).map((l) => ({ id: l.id, name: l.name }));
   const provisionNames = (state.data.provisions || []).map((i) => (i.label || "").trim()).filter(Boolean);
   // The Trip Shopping List (made by the MPA): shoppers are given its aisles, and Provisions show who buys each item.
   const tripShop = tripShopList(registry);
@@ -898,6 +904,20 @@ export default function BoatPrep({ boatId, boats }) {
     }
     return true;
   };
+  // Meal Plan Add: a new meal, or one more ingredient (its meal unfolded so it shows).
+  const addMealLine = (entry) => {
+    if (!guard("bottom")) return null;
+    const id = Date.now();
+    const res = addToMeal(items, entry, id);
+    if (res.error) return res.error;
+    setItems((list) => addToMeal(list, entry, id).items || list);
+    if (folded.includes(res.headId)) setFold(res.headId, false);
+    return true;
+  };
+  const pickMeal = (item) => {
+    const k = items.findIndex((i) => i.id === item.id);
+    setMealPick({ list: active.id, name: mealNameOf(item.label), recipe: String(items[k + 1]?.label || "").trim().slice(1, -1).trim(), type: item.meal_type || "" });
+  };
   // Roles (not the group headings) in the Crew Roles list carry a Role Briefing.
   const isRoleItem = (item) => {
     const k = items.findIndex((i) => i.id === item.id);
@@ -980,13 +1000,13 @@ export default function BoatPrep({ boatId, boats }) {
     setCooks([...new Set([me, ...reg.filter((r) => r.shopper !== false).map((r) => (r.name || "").trim())].filter(Boolean).map((n) => n.replace(/[()]/g, "")))]);
   };
   const mealTarget = (target) => (target.id ? target.id : `custom_${Date.now()}`);
-  const addMealToPlan = (target, meal) => {
+  const addMealToPlan = (target, meal, stay = false) => {
     const id = mealTarget(target);
     if (!target.id && registry.some((l) => l.name.toLowerCase() === target.name.toLowerCase())) { toast.error(`${target.name} already exists, pick it from the list instead`); return null; }
     const n = (mealLists.find((l) => l.id === id)?.meals.length || 0) + 1;
     const rows = mealItems(meal, n, Date.now());
     mutate((s) => ({ ...s, registry: target.id ? s.registry : [...s.registry, { id, name: target.name, isSystem: false }], data: { ...s.data, [id]: [...(s.data[id] || []), ...rows] } }));
-    if (!target.id) setActiveId(id);
+    if (!target.id && !stay) setActiveId(id);
     toast.success(`${meal.name} added to ${target.name || registry.find((l) => l.id === id)?.name || "your meal plan"}`, { duration: 1500 });
     return id;
   };
@@ -1040,6 +1060,18 @@ export default function BoatPrep({ boatId, boats }) {
     })).catch(() => {});
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
   const openFish = () => needPro("Magic Fish Whisperer") && guard() && setDialog({ type: "fish" });
+  // Make MFW Home: the Whisperer becomes the Magic Fish Whisperer list (made once), and the home list.
+  const fishList = registry.find((l) => l.kind === FISH_KIND);
+  const makeFishHome = () => {
+    if (!guard()) return;
+    const id = fishList?.id || `custom_${Date.now()}`;
+    const name = fishList?.name || uniqueName(FISH_NAME, registry.map((l) => l.name));
+    if (!fishList) mutate((s) => ({ ...s, registry: [...s.registry, { id, name, isSystem: false, kind: FISH_KIND }], data: { ...s.data, [id]: [] } }));
+    changeBoatField("home_list", id);
+    setDialog(null);
+    setActiveId(id);
+    toast.success(`${name} is now a list, and your home list`);
+  };
   const addAreasNamed = (names) => {
     const ids = Object.fromEntries(names.map((n) => [n, newAreaItemId()]));
     mutate((s) => ({ ...s, areas: [...(s.areas || []), ...names.filter((n) => !(s.areas || []).some((a) => a.name.trim().toLowerCase() === n.trim().toLowerCase())).map((name) => ({ id: ids[name], name, items: [] }))] }));
@@ -1320,6 +1352,10 @@ export default function BoatPrep({ boatId, boats }) {
   }
 
   const helpNamed = (n) => helpPanels.find((p) => p.name.toLowerCase().replace(/\s+/g, " ").trim() === n)?.items;
+  const fishProps = { online, gps, imperial: boat.units === "ft", helpItems: helpNamed("admin - help panel - magic fish whisperer"), onLogged: logCatch,
+    logParams: { boat_id: boats.current.boat_id, owner_id: crew ? boats.current.owner_id : null },
+    plans: !crew || galley ? { lists: planTargets, onAdd: (t, m) => addMealToPlan(t, m, true) } : undefined,
+    onMakeHome: crew || (fishList && homeList.id === fishList.id) ? undefined : makeFishHome };
   const weights = weighUp({ boat, registry, data: state.data, defs: maintDefs, areas, engineType, crewWeights: (onBoard?.people || []).map((p) => p.weight_kg) });
   // Leaving Dock's "Trip Planning" bubble goes to the trip underway, else the trip picked for leaving, else the main Trip Planning.
   const hopTrip = boat.underway?.trip_id || boat.route_trip || DEFAULT_TRIP;
@@ -1391,7 +1427,10 @@ export default function BoatPrep({ boatId, boats }) {
       );
   // The Ship's Log has its Add box under its help, with no ordering icons and always a prompt on delete; every other list has it at the bottom.
   const log = active.id === "shipsLog";
-  const addForm = (
+  const addForm = planIds.includes(active.id) ? (
+    <MealAddForm key={`add-${active.id}`} onAdd={addMealLine} pick={mealPick?.list === active.id ? mealPick : null} ordering={ordering} onOrderingChange={setOrdering} promptDelete={promptDelete} onPromptDeleteChange={setPromptDelete}
+      hideArea={hideArea} onHideAreaChange={user.show_hide_area && premium && (tagging || filterAreas.length > 0) ? (v) => { setHideArea(v); if (v) setAreaFilter(""); } : undefined} />
+  ) : (
     <AddItemForm key={`add-${active.id}`} onAdd={addItem} ordering={ordering} onOrderingChange={log ? undefined : setOrdering} promptDelete={promptDelete} onPromptDeleteChange={setPromptDelete}
       hideArea={hideArea} onHideAreaChange={user.show_hide_area && premium && (tagging || filterAreas.length > 0) ? (v) => { setHideArea(v); if (v) setAreaFilter(""); } : undefined}
       placeholder={{ shipsLog: "e.g. Stopped for an hour to observe dolphins", myTodo: "Note a little issue to fix..." }[active.id] || (active.kind === "tips" ? "Add a Skipper's Tip..." : `My own ${active.name} task name...`)} />
@@ -1438,6 +1477,7 @@ export default function BoatPrep({ boatId, boats }) {
         onToggle={toggle} onTickAll={crew || active.id === "shipsLog" || EMERGENCY[active.id] || /crew roles/i.test(active.name) ? undefined : tickAll} onDelete={askRemove} onEdit={(item) => { if (guard()) { setEditArea(item.area && areaName(item) ? item.area : ""); setEditMeal(null); setEditCook(null); if (isMealHead(items, item.id)) loadCooks(); setEditBriefing(fillDetails(item.briefing || "", boat)); setEditEventAt(active.id === "shipsLog" && loggedAt(item) ? toLocalInput(eventAt(item)) : ""); setDialog({ type: "edit", item }); } }} onDeleteList={askDeleteList}
         ordering={ordering && !areaFilter && !listQ && active.id !== "shipsLog"} outline={!areaFilter && !listQ} onFlag={flag} onMove={move} onPlace={place} onPlacePath={placePath} onIndent={indent} folded={folded} onFold={setFold}
         mine={active.id === "provisions" && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === tripShop?.id && myShopName ? (i) => myAisleIds.has(i.id) : undefined}
+        onMealPick={canEditList && planIds.includes(active.id) ? pickMeal : undefined}
         clamp={active.id === "shipsLog" ? { open: logOpen, toggle: (id) => setLogOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])) } : null} logTime={active.id === "shipsLog" ? logWhen : undefined} />)}
       {!crew && ordering && areaFilter && <p className="text-sm font-semibold text-[var(--muted)]" data-testid="ordering-filter-note">Clear the area filter to reorder items.</p>}
       {active.id === "provisions" && tripShop && !areaFilter && !listQ && <MealPlanExtras rows={shopRows} onOpen={() => pickList(tripShop.id)} />}
@@ -1593,6 +1633,11 @@ export default function BoatPrep({ boatId, boats }) {
             onLogService={logMaintService}
             ordering={ordering} onOrderingChange={setOrdering} promptDelete={promptDelete} onPromptDeleteChange={setPromptDelete}
             ctx={{ units: boat.units, yearBuilt: boat.year_built, currency: budgetCurrency(boat), boatId: boats.current.boat_id, owner: crew ? boats.current.owner_id : null, listId: active.id, online, readOnly: crew, onMove: active.imported && !crew ? (item) => setDialog({ type: "moveItem", item }) : undefined }} />
+        : active.kind === FISH_KIND ? (
+          <section className="flex flex-col gap-3 rounded-lg border-2 border-[var(--navy)] bg-white p-4" data-testid="fish-list">
+            {premium || crewPro ? <FishWhisperer key={active.id} {...fishProps} /> : <p className="text-sm font-bold">The Magic Fish Whisperer needs Pro.</p>}
+          </section>
+        )
         : active.kind === BARTENDER_KIND ? <CocktailList items={items} readOnly={crew} onToggle={toggle} onDelete={remove} onRemix={openBartender} provisions={provisionNames} onAddProvisions={addProvisions} /> : (
         <>
           {active.id === "welcome" && <WelcomeScreen key={welcomeRun} online={online} welcomeHome={homeList.id === "welcome"} homeId={homeList.id} homeName={homeList.name}
@@ -1685,8 +1730,7 @@ export default function BoatPrep({ boatId, boats }) {
         onCreate={createMaint} onDismiss={dismissMaint} onClose={() => setDialog(null)} />}
       {dialog?.type === "bartender" && <BartenderDialog open boatId={boats.current.boat_id} areas={areas} kids={kids} online={online} onFlag={flagArea} helpItems={helpNamed("admin - help panel - magic bartender")}
         onBatchScan={() => { setDialog(null); startBatchScan(); }} onCreate={saveCocktails} onClose={() => setDialog(null)} />}
-      {dialog?.type === "fish" && <FishWhispererDialog open online={online} gps={gps} imperial={boat.units === "ft"} helpItems={helpNamed("admin - help panel - magic fish whisperer")}
-        logParams={{ boat_id: boats.current.boat_id, owner_id: crew ? boats.current.owner_id : null }} onLogged={logCatch} onClose={() => setDialog(null)} />}
+      {dialog?.type === "fish" && <FishWhispererDialog open {...fishProps} onClose={() => setDialog(null)} />}
       <MpaDialog open={dialog?.type === "mpa"} activeId={active.id} pick={dialog?.pick} lists={mealLists} boat={boat} areas={areas} provisions={provisionNames} online={online} trips={dialog?.type === "mpa" ? tripWindows(state.registry, boat) : []} onClose={() => setDialog(null)} onCreate={saveMpa}
         params={crew ? { boat_id: boats.current.boat_id, owner: boats.current.owner_id } : undefined} />
       <CreateListOptions open={dialog?.type === "createOptions"} listName={active.id === FAQ_ID || NO_CLONE[active.id] ? "" : active.name} galleyOnly={crew} onPick={pickCreate} onClose={() => setDialog(null)} />

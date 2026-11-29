@@ -38,6 +38,11 @@ export const mealPlanLists = (registry = [], data = {}) => registry
   .map((l) => ({ id: l.id, name: l.name, meals: parseMeals(data[l.id]) }))
   .filter((l) => l.meals.length > 0);
 
+// Meal Plan lists (for the Meal name / Recipe / Ingredient Add): lists holding meals, or named "... meal plan ...".
+export const planListIds = (registry = [], data = {}) => registry
+  .filter((l) => !l.kind && Array.isArray(data[l.id]) && (/meal plan/i.test(l.name) || parseMeals(data[l.id]).length > 0))
+  .map((l) => l.id);
+
 export const initialsFor = (names) => {
   const used = {};
   return names.map((n) => {

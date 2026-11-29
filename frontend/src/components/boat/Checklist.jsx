@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Check, ChevronDown, ChevronRight, FileText, Flag, MapPin, Pencil, ShoppingBasket, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Check, ChevronDown, ChevronRight, FileText, Flag, MapPin, Pencil, Plus, ShoppingBasket, Trash2 } from "lucide-react";
 import { ClampText, ExpandButton } from "@/components/boat/shipslog/ClampText";
 import { OrderNumber } from "@/components/boat/OrderNumber";
 import { outlineInfo } from "@/lib/outline";
@@ -33,7 +33,7 @@ const FoldButton = ({ id, folded, onFold }) => (
   </button>
 );
 
-const Row = ({ item, text, info, meal, onToggle, onEdit, onDelete, emergency, tools, number, tickOnly, area, fold, pick, photo, logPhotoUrl, depth = 0, clamp, mine, when }) => {
+const Row = ({ item, text, info, meal, onMeal, onToggle, onEdit, onDelete, emergency, tools, number, tickOnly, area, fold, pick, photo, logPhotoUrl, depth = 0, clamp, mine, when }) => {
   const [long, setLong] = useState(false);
   const open = !!clamp?.open.includes(item.id);
   const expand = clamp && long ? <ExpandButton id={item.id} open={open} onToggle={() => clamp.toggle(item.id)} /> : null;
@@ -66,6 +66,7 @@ const Row = ({ item, text, info, meal, onToggle, onEdit, onDelete, emergency, to
     {!tickOnly && <div className="flex shrink-0 items-center pr-1">
       {expand}
       {photo}
+      {onMeal && <button type="button" className="icon-btn" aria-label="Add ingredients to this meal" title="Add ingredients to this meal" onClick={onMeal} data-testid={`checklist-item-meal-add-${item.id}`}><Plus className="h-5 w-5" /></button>}
       <button type="button" className="icon-btn" aria-label="Edit item" onClick={onEdit} data-testid={`checklist-item-edit-${item.id}`}><Pencil className="h-[18px] w-[18px]" /></button>
       <button type="button" className="icon-btn hover:text-[var(--red)]" aria-label="Delete item" onClick={onDelete} data-testid={`checklist-item-delete-${item.id}`}><Trash2 className="h-[18px] w-[18px]" /></button>
     </div>}
@@ -78,7 +79,7 @@ const Row = ({ item, text, info, meal, onToggle, onEdit, onDelete, emergency, to
 
 // `outline` is off while an area filter shows only part of the list, so groups and numbers would be misleading.
 // logTime: Ship's Log only, the event (and entry) time shown under each entry.
-export const Checklist = ({ items, labelFor, onToggle, onTickAll, onEdit, onDelete, onDeleteList, emergency, ordering, outline = true, onFlag, onMove, onPlace, onIndent, tickOnly, areaOf = () => null, folded = [], onFold, picks = false, photos = null, logPhotoUrl, depthOf, folderRow, clamp, onPlacePath, mine, logTime }) => {
+export const Checklist = ({ items, labelFor, onToggle, onTickAll, onEdit, onDelete, onDeleteList, emergency, ordering, outline = true, onFlag, onMove, onPlace, onIndent, tickOnly, areaOf = () => null, folded = [], onFold, picks = false, photos = null, logPhotoUrl, depthOf, folderRow, clamp, onPlacePath, mine, logTime, onMealPick }) => {
   const tools = ordering && !tickOnly;
   const info = outline ? outlineInfo(items) : {};
   const hidden = (item) => outline && info[item.id]?.ancestors?.some((a) => folded.includes(a));
@@ -108,7 +109,7 @@ export const Checklist = ({ items, labelFor, onToggle, onTickAll, onEdit, onDele
         const inf = info[item.id];
         if (item.folder && folderRow) return folderRow(item);
         return (
-          <Row key={item.id} item={item} mine={!!mine?.(item)} when={logTime?.(item)} clamp={clamp} depth={depthOf ? depthOf(item.id) : 0} pick={picks} logPhotoUrl={logPhotoUrl} info={inf} meal={!!item.meal_type && isMealHead(items, item.id)} text={labelFor(item)} emergency={emergency} tickOnly={tickOnly} area={areaOf(item)}
+          <Row key={item.id} item={item} mine={!!mine?.(item)} when={logTime?.(item)} clamp={clamp} depth={depthOf ? depthOf(item.id) : 0} pick={picks} logPhotoUrl={logPhotoUrl} info={inf} meal={!!item.meal_type && isMealHead(items, item.id)} onMeal={onMealPick && isMealHead(items, item.id) ? () => onMealPick(item) : undefined} text={labelFor(item)} emergency={emergency} tickOnly={tickOnly} area={areaOf(item)}
             fold={inf?.subs > 0 && onFold ? { folded: folded.includes(item.id), onFold: (f) => onFold(item.id, f) } : null}
             onToggle={() => onToggle(item.id)} onEdit={() => onEdit(item)} onDelete={() => onDelete(item.id)}
             photo={photos && (item.photo_id || item.after_id || photos.canEdit) && <ItemPhoto item={item} name={labelFor(item)} photos={photos} />}
