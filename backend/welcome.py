@@ -122,7 +122,7 @@ async def get_welcome(user: dict = Depends(get_current_user)):
     skipper = await is_skipper(user)
     return {"questions": qs, "force": n, "due": n not in visits, "first": not visits, "answers": answers, "mv_ack": bool(w.get("mv_ack")),
             "section": w.get("section") or "", "complete": complete, "skipper": skipper, "home_set": bool(w.get("home_set")),
-            "auto": skipper and (not complete or n not in visits)}
+            "launch": w.get("launch") or "", "auto": skipper and not w.get("launch") and (not complete or n not in visits)}
 
 
 @router.post("/me/first-time-reset")
@@ -152,6 +152,7 @@ class WelcomeIn(BaseModel):
     mv_ack: Optional[bool] = None
     section: Optional[str] = Field(default=None, pattern=r"^[a-z0-9_]{0,20}$")
     home_set: Optional[bool] = None
+    launch: Optional[Literal["fish"]] = None
 
 
 @router.put("/welcome")
@@ -166,6 +167,9 @@ async def save_welcome(p: WelcomeIn, user: dict = Depends(get_current_user)):
         sets["welcome.section"] = p.section
     if p.home_set is not None:
         sets["welcome.home_set"] = p.home_set
+    # The Magic Fish Whisperer QR: that list is home, and Welcome never opens by itself (Help > Welcome still does).
+    if p.launch:
+        sets.update({"welcome.launch": p.launch, "welcome.home_set": True})
     if sets:
         await db.users.update_one({"user_id": user["user_id"]}, {"$set": sets})
     return {"ok": True}

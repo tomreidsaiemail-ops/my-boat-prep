@@ -5,6 +5,7 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { api, apiError, MAGIC_BUY_EVENT, MAGIC_LIMIT_EVENT } from "@/lib/api";
+import { useUpgrade } from "@/context/UpgradeContext";
 
 export const buyTopUp = async (pack = "small") => {
   const { data } = await api.post("/payments/topup-checkout", { origin_url: window.location.origin, pack });
@@ -17,6 +18,7 @@ const packsOf = (info) => info?.packs || (info?.pack_size ? [{ id: "small", size
 export const MagicLimitDialog = () => {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState("");
+  const { askUpgrade } = useUpgrade();
   useEffect(() => {
     const limit = (e) => setState({ mode: "limit", info: e.detail });
     const buy = () => {
@@ -39,7 +41,7 @@ export const MagicLimitDialog = () => {
     <AlertDialog open={!!state} onOpenChange={(o) => !o && !busy && setState(null)}>
       <AlertDialogContent className="max-w-md" data-testid="magic-limit-dialog">
         <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[var(--amber)]" /> {limit ? "You've used all your Magic" : "Buy more Magic"}</AlertDialogTitle>
+          <AlertDialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[var(--amber)]" /> {limit ? (info?.pro_offer ? "Free Fish Whisperer scans used" : "You've used all your Magic") : "Buy more Magic"}</AlertDialogTitle>
           <AlertDialogDescription className="text-base text-[var(--navy)]" data-testid="magic-limit-text">
             {limit ? info?.detail : info ? `You have ${info.left} of ${info.of} Magic generations left.` : "Loading your balance..."}
           </AlertDialogDescription>
@@ -51,6 +53,7 @@ export const MagicLimitDialog = () => {
               {busy === p.id && <Loader2 className="h-4 w-4 animate-spin" />}Buy +{p.size} for {p.price_text}
             </button>
           ))}
+          {limit && info?.pro_offer && <button type="button" className="btn-ghost h-12 justify-center" disabled={!!busy} onClick={() => { setState(null); askUpgrade("Magic Fish Whisperer"); }} data-testid="magic-limit-upgrade-btn">Upgrade to Pro</button>}
           {!info && <Loader2 className="mx-auto h-5 w-5 animate-spin" />}
         </div>
         <AlertDialogFooter>

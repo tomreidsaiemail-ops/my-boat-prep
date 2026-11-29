@@ -88,6 +88,7 @@ async def status(user_id: str) -> dict:
     currency, _ = await pro_currency()
     # "X of Y left": Y is the free allowance until the first top-up, then the balance straight after the last top-up.
     return {**s, "free_left": free_left, "purchased_allowance": bought, "left": total, "of": max(total, int(doc.get("fill") or s["free_total"])),
+            "fish_free_left": max(0, FREE_FISH - int(doc.get("fish_free_used", 0))), "fish_free_total": FREE_FISH,
             "currency": currency, "price_text": price_text(s["pack_price"], currency), "packs": packs(s, currency)}
 
 
@@ -114,11 +115,33 @@ async def consume(user_id: str) -> str:
     raise QuotaExceeded(await status(user_id))
 
 
+FREE_FISH = 5
+
+
+async def consume_fish(user_id: str) -> str:
+    """Free plan Magic Fish Whisperer: 5 free scans, then only topped-up Magic (or Pro)."""
+    s = await get_settings()
+    await _fresh(user_id)
+    doc = await db.magic_quota.find_one_and_update({"user_id": user_id, "$or": [{"fish_free_used": {"$exists": False}}, {"fish_free_used": {"$lt": FREE_FISH}}]},
+                                                   {"$inc": {"fish_free_used": 1}}, return_document=ReturnDocument.AFTER)
+    if doc:
+        return "fish_free"
+    doc = await db.magic_quota.find_one_and_update({"user_id": user_id, "purchased_allowance": {"$gt": 0}}, {"$inc": {"purchased_allowance": -1}},
+                                                   return_document=ReturnDocument.AFTER)
+    if doc:
+        _note_left(s, doc)
+        return "purchased"
+    info = await status(user_id)
+    raise QuotaExceeded({**info, "pro_offer": True, "detail": f"You've used your {FREE_FISH} free Magic Fish Whisperer scans. Buy +{s['pack_size']} more Magic for {info['price_text']}, or upgrade to Pro."})
+
+
 async def refund(user_id: str, source: str):
     note = quota_note.get()
     if note is not None:
         note.pop("free_left", None)
-    if source == "free":
+    if source == "fish_free":
+        await db.magic_quota.update_one({"user_id": user_id, "fish_free_used": {"$gt": 0}}, {"$inc": {"fish_free_used": -1}})
+    elif source == "free":
         await db.magic_quota.update_one({"user_id": user_id, "free_used": {"$gt": 0}}, {"$inc": {"free_used": -1}})
     else:
         await db.magic_quota.update_one({"user_id": user_id}, {"$inc": {"purchased_allowance": 1}})

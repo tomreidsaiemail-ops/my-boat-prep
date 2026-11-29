@@ -40,6 +40,12 @@ export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onL
   const [queueKey, setQueueKey] = useState(0);
   const { user } = useAuth();
   useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Free plan: how many of the 5 free scans are left.
+  const [free, setFree] = useState(null);
+  useEffect(() => {
+    if (user?.premium || !online) return;
+    api.get("/magic/quota", { quiet: true }).then(({ data }) => setFree(data)).catch(() => {});
+  }, [online, logKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const reset = () => { if (shot?.preview) URL.revokeObjectURL(shot.preview); setShot(null); setResult(null); };
   const pick = async (e) => {
     const file = e.target.files?.[0];
@@ -122,6 +128,12 @@ export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onL
             {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Whispering to your catch...</>
               : online ? <><Sparkles className="h-4 w-4" /> Identify my catch</> : <><CloudOff className="h-4 w-4" /> No signal: save to identify later</>}
           </button>
+          {free && (
+            <p className="text-center text-xs font-bold text-[var(--muted)]" data-testid="fish-free-left">
+              {free.fish_free_left > 0 ? `${free.fish_free_left} of ${free.fish_free_total} free Fish Whisperer scans left on the Free plan`
+                : `Free scans used: each scan now uses topped-up Magic (${free.purchased_allowance} left), or go Pro`}
+            </p>
+          )}
         </>
       ))}
     </>

@@ -94,6 +94,7 @@ import { MealAddForm } from "@/components/boat/meals/MealAddForm";
 import { areaZones, boatZones } from "@/lib/zoneColours";
 import { withZoneDefaults } from "@/lib/zoneDefaults";
 import { pendingQr, qrBoatKey } from "@/lib/qrScan";
+import { clearLaunch, pendingLaunch } from "@/lib/launch";
 import { matches } from "@/components/boat/Highlight";
 import { BoatWatermark } from "@/components/boat/BoatWatermark";
 import useInventoryShared from "@/hooks/useInventoryShared";
@@ -597,6 +598,13 @@ export default function BoatPrep({ boatId, boats }) {
   const homeList = allLists.find((l) => l.id === boat.home_list) || allLists.find((l) => l.id === "boatInventory") || { id: "boatInventory", name: "Boat Inventory" };
   // The Model Skipper never sees Welcome: their home list instead (Boat Inventory if that is Welcome).
   useEffect(() => { if (masterSkipper && active.id === "welcome") setActiveId(homeList.id === "welcome" ? INVENTORY_LIST.id : homeList.id); }, [masterSkipper, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each start (and boat switch) opens the skipper's home list; a cupboard QR scan opens Boat Inventory instead.
+  const homeOpened = useRef(false);
+  useEffect(() => {
+    if (!loaded || crew || homeOpened.current) return;
+    homeOpened.current = true;
+    if (!pendingQr()) setActiveId(homeList.id);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const setHome = () => {
     if (homeList.id === active.id) { toast.info(`${active.name} is already your home list`); return; }
     changeBoatField("home_list", active.id);
@@ -1059,11 +1067,13 @@ export default function BoatPrep({ boatId, boats }) {
       id: "fish-queue", duration: 10000, action: { label: "Open", onClick: () => setDialog({ type: "fish" }) },
     })).catch(() => {});
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openFish = () => needPro("Magic Fish Whisperer") && guard() && setDialog({ type: "fish" });
+  // Free skippers get 5 free Fish Whisperer scans (then topped-up Magic, or Pro).
+  const openFish = () => guard() && setDialog({ type: "fish" });
   // Make MFW Home: the Whisperer becomes the Magic Fish Whisperer list (made once), and the home list.
   const fishList = registry.find((l) => l.kind === FISH_KIND);
-  const makeFishHome = () => {
-    if (!guard()) return;
+  // force: the QR launch, before the boat details are filled in.
+  const makeFishHome = (force = false) => {
+    if (!force && !guard()) return;
     const id = fishList?.id || `custom_${Date.now()}`;
     const name = fishList?.name || uniqueName(FISH_NAME, registry.map((l) => l.name));
     if (!fishList) mutate((s) => ({ ...s, registry: [...s.registry, { id, name, isSystem: false, kind: FISH_KIND }], data: { ...s.data, [id]: [] } }));
@@ -1072,6 +1082,19 @@ export default function BoatPrep({ boatId, boats }) {
     setActiveId(id);
     toast.success(`${name} is now a list, and your home list`);
   };
+  // The Magic Fish Whisperer QR: on the skipper's own boat, that list made home, and no Welcome (this time or later).
+  useEffect(() => {
+    if (!loaded || !pendingLaunch()) return;
+    if (crew || boats.current.model) {
+      const own = boats.boats.find((b) => !b.crew && !b.model);
+      if (own) { boats.select(own.key); return; }
+      clearLaunch(); setDialog({ type: "fish" }); return;
+    }
+    clearLaunch();
+    sessionStorage.setItem("mbp_welcome_checked", "1");
+    api.put("/welcome", { launch: "fish" }).catch(() => {});
+    makeFishHome(true);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const addAreasNamed = (names) => {
     const ids = Object.fromEntries(names.map((n) => [n, newAreaItemId()]));
     mutate((s) => ({ ...s, areas: [...(s.areas || []), ...names.filter((n) => !(s.areas || []).some((a) => a.name.trim().toLowerCase() === n.trim().toLowerCase())).map((name) => ({ id: ids[name], name, items: [] }))] }));
@@ -1635,7 +1658,7 @@ export default function BoatPrep({ boatId, boats }) {
             ctx={{ units: boat.units, yearBuilt: boat.year_built, currency: budgetCurrency(boat), boatId: boats.current.boat_id, owner: crew ? boats.current.owner_id : null, listId: active.id, online, readOnly: crew, onMove: active.imported && !crew ? (item) => setDialog({ type: "moveItem", item }) : undefined }} />
         : active.kind === FISH_KIND ? (
           <section className="flex flex-col gap-3 rounded-lg border-2 border-[var(--navy)] bg-white p-4" data-testid="fish-list">
-            {premium || crewPro ? <FishWhisperer key={active.id} {...fishProps} /> : <p className="text-sm font-bold">The Magic Fish Whisperer needs Pro.</p>}
+            <FishWhisperer key={active.id} {...fishProps} />
           </section>
         )
         : active.kind === BARTENDER_KIND ? <CocktailList items={items} readOnly={crew} onToggle={toggle} onDelete={remove} onRemix={openBartender} provisions={provisionNames} onAddProvisions={addProvisions} /> : (

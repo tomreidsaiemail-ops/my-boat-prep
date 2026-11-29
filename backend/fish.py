@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional
 import requests
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Response, UploadFile
-from auth import get_current_user, require_premium
+from auth import get_current_user, to_user_out
 from ai_lists import _run
 from db import db
 from photos import APP_NAME, MAX_BYTES, TYPES, get_object, put_object
@@ -114,7 +114,7 @@ async def fish_whisperer(file: UploadFile = File(...), lat: Optional[float] = Fo
                          position: str = Form("", max_length=80), when: str = Form("", max_length=40), caught_at: str = Form("", max_length=40),
                          note: str = Form("", max_length=300), weight_kg: Optional[float] = Form(None, gt=0, le=1500),
                          boat_id: str = Form("", pattern=r"^[A-Za-z0-9_-]{0,40}$"), owner_id: str = Form("", pattern=r"^[A-Za-z0-9_-]{0,80}$"),
-                         user: dict = Depends(require_premium)):
+                         user: dict = Depends(get_current_user)):
     if file.content_type not in TYPES:
         raise HTTPException(status_code=400, detail="Please take a JPEG, PNG or WebP photo")
     data = await file.read(MAX_BYTES + 1)
@@ -127,11 +127,16 @@ async def fish_whisperer(file: UploadFile = File(...), lat: Optional[float] = Fo
         prompt += f"\nThe skipper weighed it at {weight_kg:g} kg; use that weight."
     if note:
         prompt += f"\nThe skipper's note: {note}"
-    before = (await db.magic_quota.find_one({"user_id": user["user_id"]}, {"_id": 0, "free_used": 1}) or {}).get("free_used", 0)
-    report, left = await _run(user, "fish", prompt, parse_fish, {"name": "Magic Fish Whisperer", "count": 1}, FISH, "The Magic Fish Whisperer", image=data)
+    # Free plan: 5 free scans, then topped-up Magic only; Pro uses Magic as usual.
+    take = quota.consume if to_user_out(user).premium else quota.consume_fish
+    used = {}
+
+    async def consume(uid: str) -> str:
+        used["source"] = await take(uid)
+        return used["source"]
+    report, left = await _run(user, "fish", prompt, parse_fish, {"name": "Magic Fish Whisperer", "count": 1}, FISH, "The Magic Fish Whisperer", image=data, consume=consume)
     if report["not_fish"]:
-        after = (await db.magic_quota.find_one({"user_id": user["user_id"]}, {"_id": 0, "free_used": 1}) or {}).get("free_used", 0)
-        await quota.refund(user["user_id"], "free" if after > before else "purchased")
+        await quota.refund(user["user_id"], used["source"])
         return {"not_fish": True, "message": report["message"], "asks_left": await quota.left(user["user_id"])}
     catch_id = uuid.uuid4().hex
     if weight_kg:  # The skipper's own weight replaces the AI's estimate.

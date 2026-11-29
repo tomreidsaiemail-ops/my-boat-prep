@@ -24,8 +24,10 @@ import { MagicLimitDialog } from "@/components/boat/MagicLimitDialog";
 import { AdminModeStrip } from "@/components/auth/AdminModeStrip";
 import { UpdateGuard } from "@/components/auth/UpdateGuard";
 import { captureQr } from "@/lib/qrScan";
+import { captureLaunch } from "@/lib/launch";
 
 captureQr();
+captureLaunch();
 
 // Remount the boat workspace per account so one user's local data never carries into another's.
 function UserBoat() {

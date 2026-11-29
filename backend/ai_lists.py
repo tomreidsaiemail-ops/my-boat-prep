@@ -78,8 +78,8 @@ def to_lines(text: str) -> list:
     return lines[:MAX_LINES]
 
 
-async def _run(user: dict, kind: str, prompt: str, parse, meta: dict, system: str = SYSTEM, label: str = "Magic List Generation", image: Optional[bytes] = None):
-    source = await quota.consume(user["user_id"])
+async def _run(user: dict, kind: str, prompt: str, parse, meta: dict, system: str = SYSTEM, label: str = "Magic List Generation", image: Optional[bytes] = None, consume=None):
+    source = await (consume or quota.consume)(user["user_id"])
     draft_id = str(uuid.uuid4())
     await db.ai_drafts.insert_one({"draft_id": draft_id, "user_id": user["user_id"], "kind": kind, **meta, "created_at": datetime.now(timezone.utc).isoformat()})
     chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"{kind}-{draft_id}", system_message=system).with_model("gemini", "gemini-3-flash-preview")
