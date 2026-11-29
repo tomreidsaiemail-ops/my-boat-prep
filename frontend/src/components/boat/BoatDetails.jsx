@@ -148,7 +148,7 @@ export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Bo
     </div>
   </>);
 
-  if (complete && !open) return <><div className="flex flex-col gap-2"><Summary boat={boat} onExpand={() => setOpen(true)} tone={tone} />{batchBtn}</div>{dialog}</>;
+  if ((complete || collapsed) && !open) return <><div className="flex flex-col gap-2"><Summary boat={boat} onExpand={() => setOpen(true)} tone={tone} />{batchBtn}</div>{dialog}</>;
   return (
     <>
     <section className="flex flex-col gap-2 rounded-lg border-[1.5px] border-[var(--line)] bg-white p-3" data-testid="boat-details-bar"

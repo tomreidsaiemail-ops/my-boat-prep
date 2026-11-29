@@ -1,0 +1,46 @@
+{
+  "summary": "Frontend-only test of the Fish launch image page, collapsing boat details on Fish launch, Share link vs QR, and Map Pick in the Fish Whisperer. /api/ai/fish was intercepted every time, so no real AI ran. 5 of 6 features pass. 1 FAIL: the Fish launch does NOT collapse the boat details for a skipper whose details are incomplete (test_session_welcome_new). For a skipper with complete details (pro) they show folded, but they were folded already on a normal load, so the launch changes nothing.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BoatDetails.jsx (collapsed prop)", "issue": "Fish launch on an incomplete boat (welcome_new via /fish/) still shows the full Vessel/Callsign/Skipper/Email form. The collapse sets open=false, but the folded summary is only drawn when `complete && !open` (line ~152). With details incomplete it falls through and draws the full section, with no collapse button because that also needs `complete`. Fix: e.g. `if (!open && (complete || collapsed)) return <Summary .../>`, or keep a separate launched/folded state, so an incomplete boat also folds. Check that the Summary/TODO dot looks fine with an empty vessel.", "selector": "[data-testid=boat-details-bar] vs [data-testid=boat-details-summary]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Fish Whisperer New catch", "issues": ["Minor and probably older: after a catch is saved for later (Waiting to identify list appears), pressing Escape to close the Whisperer shows 'Discard your changes?' even though nothing is unsaved. The new queue inputs (note/kg) change the dirty-guard snapshot. Not caused by Map Pick (the picker map is in its own portal dialog)."]}
+    ]
+  },
+  "passed_checks": [
+    "GET /fish/ 200 text/html with og:image https://myboatprep.com/og-fish.jpg, og:title 'Confirm that catch size and share meal ideas', meta refresh + location.replace to /?launch=fish. /fish (no slash) 301 to /fish/. The browser lands on / with the Fish launch run (Magic Fish Whisperer made home, no Welcome).",
+    "GET /og-fish.jpg 200 image/jpeg 1200x630, the fish/phone picture",
+    "/?launch=fish for pro: MFW list made home (boat-details-home-name 'Magic Fish Whisperer'), boat-details-summary shown, URL cleaned to /",
+    "Normal load for welcome_new: incomplete details open (old behaviour kept)",
+    "Share: QR decoded with OpenCV = https://myboatprep.com/?launch=fish; share-fish-url label 'myboatprep.com/?launch=fish'; share-fish-btn navigator.share url https://myboatprep.com/fish/; share-app-btn url https://myboatprep.com",
+    "Map Pick button is to the right of fish-gps and above fish-ask-btn (desktop and 390px mobile)",
+    "Picker: advice 'Tap the map where the fish was caught, then Confirm...', 'No point picked yet', Confirm disabled; a tap places a blue dot marker, point text 'MAP Point: Lat 36° 47.50' S / Long 174° 47.00' E', Confirm enabled",
+    "Cancel keeps 'Using your GPS...'; Confirm closes the picker (Whisperer stays open) and fish-gps shows 'MAP Point: ...'",
+    "Map Pick again: centred on the earlier point (offset 0,0), marker shown, drag advice text; dragging .leaflet-marker-draggable updates the point; Confirm updates fish-gps",
+    "With a photo, the MAP Point overrides 'Taken at'; POST /api/ai/fish multipart sends lat=-36.78716 lon=174.78802 position=picked text",
+    "not_fish response keeps the MAP Point (catch not identified, so correct)",
+    "Network failure (route.abort): saved for later to IndexedDB with the picked lat/lon/position; MAP Point clears to GPS",
+    "Offline toggle: button reads 'No signal: save to identify later', no POST, queued item has the picked point, MAP Point clears",
+    "Success path setSpot(null) checked in code only (no mocked catch rendered)"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "BoatDetails.jsx: make collapsed fold an INCOMPLETE boat's details too (the summary render is gated on `complete`), so /?launch=fish and /fish/ fold the details for new skippers like test_session_welcome_new",
+    "Optional: the review brief's testid 'boat-details' does not exist; the real ones are boat-details-bar (expanded) and boat-details-summary (folded)",
+    "Optional: dirty-guard false 'Discard your changes?' after save-for-later in the Fish Whisperer"
+  ],
+  "critical_code_review_comments": [
+    "BoatDetails: `useState(!complete && !collapsed)` + `useEffect(collapsed => setOpen(false))` cannot fold an incomplete boat because of the `complete && !open` render gate",
+    "CatchSpotPicker: map is created in setTimeout 60ms with an empty-deps effect; fine, but the start/near props are read once (as intended)",
+    "launch.js: captureLaunch handles /fish and ?launch=fish; history cleaned correctly"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "83% (5/6 features)"},
+  "seed_data_creation": "None. Fish launches made the MFW list home for test-user-pro/main and test-welcome-new/main. Restored boat.home_list (boatInventory / welcome) and registry from backup, removed the created custom MFW lists (custom_1795988016424, custom_1795987712222), bumped sec_ts/boat_ts, and unset users.welcome.launch for test-user-pro. Offline queue items were only in the throwaway browser's IndexedDB.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use test_session_welcome_new and /fish/ at 390px. Collapsed = boat-details-summary present, boat-details-bar absent. Fish launch changes user_boats home_list/registry plus a custom_* list in data, so back up (mongoexport user_boats owner_id in [test-user-pro,test-welcome-new]) and restore. Mock /api/ai/fish via page.route; use force=True on fish-ask-btn because toasts cover it on mobile. Network toggle: data-testid=network-status."
+}

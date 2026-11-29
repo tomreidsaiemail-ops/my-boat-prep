@@ -1095,7 +1095,8 @@ export default function BoatPrep({ boatId, boats }) {
     toast.success(`${name} is now a list, and your home list`);
   };
   // The Magic Fish Whisperer QR: on the skipper's own boat, that list made home, the boat details folded, and no Welcome (this time or later).
-  const [launched, setLaunched] = useState(false);
+  // Kept for the session: the boat (and this page) can reload once the launch has run.
+  const [launched, setLaunched] = useState(() => sessionStorage.getItem("mbp_fish_launched") === "1");
   useEffect(() => {
     if (!loaded || !pendingLaunch()) return;
     if (crew || boats.current.model) {
@@ -1104,6 +1105,7 @@ export default function BoatPrep({ boatId, boats }) {
       clearLaunch(); setDialog({ type: "fish" }); return;
     }
     clearLaunch();
+    sessionStorage.setItem("mbp_fish_launched", "1");
     setLaunched(true);
     sessionStorage.setItem("mbp_welcome_checked", "1");
     api.put("/welcome", { launch: "fish" }).catch(() => {});
