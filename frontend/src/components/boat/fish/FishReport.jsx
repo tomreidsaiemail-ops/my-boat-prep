@@ -4,6 +4,8 @@ import { AlertTriangle, Check, ExternalLink, Fish, Loader2, MapPin, Ruler, Utens
 import { api, API, apiError } from "@/lib/api";
 import { localWhen } from "@/lib/timeAgo";
 import { ShareCatchButton } from "@/components/boat/fish/ShareCatchButton";
+import { SuggestMeal } from "@/components/boat/fish/SuggestMeal";
+import { HopBubble } from "@/components/boat/navigator/HopBubble";
 
 const Section = ({ title, tone = "bg-white", testId, children }) => (
   <section className={`rounded-lg border-[1.5px] border-[var(--line)] p-3 ${tone}`} data-testid={testId}>
@@ -44,9 +46,10 @@ const AddToPlan = ({ meal, plans }) => {
   useEffect(() => { if (tonight && pick === NEW_PLAN) setPick(tonight.id); }, [tonight?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = pick === NEW_PLAN ? { name: TONIGHT } : plans.lists.find((l) => l.id === pick);
   const done = added.includes(pick);
+  const shown = plans.lists.filter((l) => l.id === tonight?.id || added.includes(l.id));
   const add = () => {
     if (!target) return;
-    const id = plans.onAdd(target.id ? { id: target.id } : target, { name: meal.name, recipe: meal.recipe || "", ingredients: meal.ingredients || [], meal_type: meal.meal_type || "dinner" });
+    const id = plans.onAdd(target.id ? { id: target.id } : target, { name: meal.name, recipe: meal.recipe || "", ingredients: meal.ingredients || [], meal_type: meal.meal_type || "dinner", fish: true });
     if (id) { setAdded((a) => [...a, pick, id]); setPick(id); }
   };
   return (
@@ -61,11 +64,18 @@ const AddToPlan = ({ meal, plans }) => {
           {done ? <><Check className="h-4 w-4" /> Added</> : "Add"}
         </button>
       </div>
+      {/* Tonight's meal plan (and any plan this meal went to), a tap away to see the meal. */}
+      {shown.length > 0 && (
+        <div className="flex flex-wrap gap-2" data-testid="fish-plan-bubbles">
+          {shown.map((l) => <HopBubble key={l.id} icon={UtensilsCrossed} label={l.name} onClick={() => plans.onOpen(l.id)} testId={`fish-plan-open-${l.id}`} />)}
+        </div>
+      )}
     </div>
   );
 };
 
-const AddToMeals = ({ meal, fish, plans }) => {
+const AddToMeals = ({ meal: first, fish, plans, catchId }) => {
+  const [meal, setMeal] = useState(first);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   if (!meal?.name) return null;
@@ -85,7 +95,8 @@ const AddToMeals = ({ meal, fish, plans }) => {
       <button type="button" className="btn-solid h-11 w-full justify-center gap-2" onClick={add} disabled={busy || done} data-testid="fish-add-meal-btn">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UtensilsCrossed className="h-4 w-4" />} {done ? "Added to Common Meals" : "Add to my Common Meals"}
       </button>
-      {plans && <AddToPlan meal={meal} plans={plans} />}
+      {catchId && <SuggestMeal catchId={catchId} fish={fish} onMeal={(m) => { setMeal(m); setDone(false); }} />}
+      {plans && <AddToPlan key={meal.name} meal={meal} plans={plans} />}
     </Section>
   );
 };
@@ -153,7 +164,7 @@ export const FishReport = ({ c, imperial, preview, plans }) => {
         <p className="font-bold" data-testid="fish-sushi-verdict">{shell ? (r.sushi.suitable ? "Can be eaten raw when gathered safely" : "Cook it, don't eat it raw") : r.sushi.suitable ? "Suitable for sushi" : "Not recommended for sushi"}</p>
         {r.sushi.why && <p>{r.sushi.why}</p>}
       </Section>
-      <AddToMeals meal={r.meal} fish={sp.common_name} plans={plans} />
+      <AddToMeals meal={r.meal} fish={sp.common_name} plans={plans} catchId={c.catch_id} />
     </div>
   );
 };

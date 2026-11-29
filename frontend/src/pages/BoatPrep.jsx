@@ -136,7 +136,7 @@ import { MagicPanel } from "@/components/boat/MagicPanel";
 import { MagicDoctorIcon } from "@/components/boat/MagicDoctorIcon";
 import { NavigatorAsk } from "@/components/boat/NavigatorAsk";
 import { MPA_KIND, MPA_NAME, OLD_MPA_NAME, isMealHead, mealPlanLists, planListIds, tripShopList } from "@/lib/mpa";
-import { CheckCircle2, Navigation2, ClipboardCheck, Flag, Home, Route, ShoppingBasket, ShoppingCart, Sparkles, Trash2, User } from "lucide-react";
+import { CheckCircle2, Navigation2, ClipboardCheck, Fish, Flag, Home, Route, ShoppingBasket, ShoppingCart, Sparkles, Trash2, User, UtensilsCrossed } from "lucide-react";
 import { HopBubble } from "@/components/boat/navigator/HopBubble";
 import { RouteBubble, firstLeg } from "@/components/boat/navigator/PlannedRouteView";
 import { AisleShoppersDialog } from "@/components/boat/AisleShoppersDialog";
@@ -232,6 +232,7 @@ const useWarn = () => {
 const HOPS = { leavingDock: ["trip", "arrivingDest"], arrivingDest: ["trip", "returningDock"], returningDock: ["trip"], crewPrep: ["trip"], crewRoles: ["trip"], crewPrepClone: ["trip", "crewPrep"], provisions: ["trip"], mealHop: ["provisions"] };
 const HOP_ICON = { arrivingDest: Flag, returningDock: Home, crewPrep: ClipboardCheck, provisions: ShoppingBasket };
 const HOP_TONE = { crewPrep: "crew" };
+const TONIGHT_RE = /^\s*tonight'?s meal plan\s*$/i;
 const HOP_LABEL = { arrivingDest: "Arrive", returningDock: "Return" };
 const CREW_HOPS = ["crewPrep", "crewRoles", "crewPrepClone", "provisions", "mealHop"];
 
@@ -1021,7 +1022,9 @@ export default function BoatPrep({ boatId, boats }) {
     const id = mealTarget(target);
     if (!target.id && registry.some((l) => l.name.toLowerCase() === target.name.toLowerCase())) { toast.error(`${target.name} already exists, pick it from the list instead`); return null; }
     const n = (mealLists.find((l) => l.id === id)?.meals.length || 0) + 1;
-    const rows = mealItems(meal, n, Date.now());
+    const made = mealItems(meal, n, Date.now());
+    // A Fish Whisperer meal is marked, so its plan gets the "Fishing" bubble back.
+    const rows = meal.fish ? [{ ...made[0], fish: true }, ...made.slice(1)] : made;
     mutate((s) => ({ ...s, registry: target.id ? s.registry : [...s.registry, { id, name: target.name, isSystem: false }], data: { ...s.data, [id]: [...(s.data[id] || []), ...rows] } }));
     if (!target.id && !stay) setActiveId(id);
     toast.success(`${meal.name} added to ${target.name || registry.find((l) => l.id === id)?.name || "your meal plan"}`, { duration: 1500 });
@@ -1386,7 +1389,7 @@ export default function BoatPrep({ boatId, boats }) {
   const helpNamed = (n) => helpPanels.find((p) => p.name.toLowerCase().replace(/\s+/g, " ").trim() === n)?.items;
   const fishProps = { online, gps, imperial: boat.units === "ft", helpItems: helpNamed("admin - help panel - magic fish whisperer"), onLogged: logCatch,
     logParams: { boat_id: boats.current.boat_id, owner_id: crew ? boats.current.owner_id : null },
-    plans: !crew || galley ? { lists: planTargets, onAdd: (t, m) => addMealToPlan(t, m, true) } : undefined,
+    plans: !crew || galley ? { lists: planTargets, onAdd: (t, m) => addMealToPlan(t, m, true), onOpen: (id) => { setDialog(null); setActiveId(id); } } : undefined,
     onMakeHome: crew || (fishList && homeList.id === fishList.id) ? undefined : makeFishHome };
   const weights = weighUp({ boat, registry, data: state.data, defs: maintDefs, areas, engineType, crewWeights: (onBoard?.people || []).map((p) => p.weight_kg) });
   // Leaving Dock's "Trip Planning" bubble goes to the trip underway, else the trip picked for leaving, else the main Trip Planning.
@@ -1444,12 +1447,21 @@ export default function BoatPrep({ boatId, boats }) {
   const stopHint = stopNext ? (arriveType(stopNext.arrive_type)?.key === "dock" ? "Next step: Go over Leaving checks, and click 'New departure...' to return to dock" : "Click New departure for your next leg") : "";
   const leftBy = arrivedLegs(hopTrip).at(-1)?.arrival || "";
   const archiveStep = ended && <NextStep prefix="Next steps:" label="Archive Trip, crew debriefing, review ship's log" testId="archive-next-step" onClick={() => { setArchiveGo(true); setArchivedId(""); pickList(ended); }} />;
+  // Meal Plans holding a Fish Whisperer meal (and Tonight's meal plan) hop back to Fishing; the Whisperer list hops to Tonight's meal plan.
+  const fishMeals = TONIGHT_RE.test(active.name) || items.some((i) => i.fish);
+  const tonightPlan = planTargets.find((l) => TONIGHT_RE.test(l.name));
+  const fishHop = active.kind === FISH_KIND && tonightPlan && (
+    <div className="flex flex-wrap items-center gap-2" data-testid="fish-hop">
+      <HopBubble icon={UtensilsCrossed} label={tonightPlan.name} onClick={() => setActiveId(tonightPlan.id)} testId="fish-hop-tonight" />
+    </div>
+  );
   const hopRow = !crew && HOPS[hopKey] && (
         <div className={`flex flex-wrap gap-2 ${active.id === "provisions" ? "items-start" : "items-center"}`} data-testid={`${active.id}-hop`}>
           {HOPS[hopKey].map((id) => (id === "trip" ? hopTrip : id)).filter((id) => allLists.some((l) => l.id === id)).map((id) => (
             <HopBubble key={id} icon={HOP_ICON[id] || Route} label={HOP_ICON[id] ? HOP_LABEL[id] || allLists.find((l) => l.id === id).name : "Trip Planning"} tone={HOP_TONE[id]} onClick={() => setActiveId(id)}
               departAt={HOP_ICON[id] || active.id !== "leavingDock" || ended ? undefined : daysFor(id)} testId={`${active.id}-hop-${HOP_ICON[id] ? id : "route"}`} />
           ))}
+          {hopKey === "mealHop" && fishMeals && <HopBubble icon={Fish} label="Fishing" onClick={() => (fishList ? setActiveId(fishList.id) : openFish())} testId={`${active.id}-hop-fishing`} />}
           {active.id === "provisions" && <TripMealBubbles plan={tripPlan} onPick={() => guard() && setDialog({ type: "tripMeal" })} onShop={openTripShop} onOpenPlan={() => tripPlan && setActiveId(tripPlan.id)} />}
           {!CREW_HOPS.includes(hopKey) && allLists.some((l) => l.id === hopTrip) && (
             <RouteBubble testId={`${active.id}-hop-view`} start={(tripBoat(boat, hopTrip).route_start || "").trim()} dest={(tripBoat(boat, hopTrip).route_dest || "").trim()}
@@ -1608,7 +1620,7 @@ export default function BoatPrep({ boatId, boats }) {
           <Navigation2 className="h-4 w-4" /> Passing {transitNow.route_dest || `Point ${transitNow.n + 1}`}
         </button>
       )}
-      {hopRow}
+      {hopRow || fishHop}
       {/* The next step, always right under the bubbles. */}
       {!crew && active.id === "leavingDock" && (departLive ? leaveStep && <NextStep label={leaveStep.label} onClick={leaveStep.onClick} testId="route-plan-next-step" />
         : ended ? archiveStep : <NextHint testId="leaving-next-hint">Next step: perform Leaving Dock checks, then click DEPART</NextHint>)}

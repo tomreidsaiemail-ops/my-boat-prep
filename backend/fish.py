@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional
 import requests
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Response, UploadFile
+from pydantic import BaseModel, Field
 from auth import get_current_user, to_user_out
 from ai_lists import _run
 from db import db
@@ -68,6 +69,27 @@ def _d(x) -> dict:
     return x if isinstance(x, dict) else {}
 
 
+def _meal(meal: dict) -> dict:
+    return {"name": _s(meal.get("name"), 80), "meal_type": meal.get("meal_type") if meal.get("meal_type") in ("breakfast", "lunch", "dinner") else "dinner",
+            "recipe": _s(meal.get("recipe"), 1000), "ingredients": _l(meal.get("ingredients"), 30, 120)}
+
+
+MEAL = ("You are the Magic Fish Whisperer in the My Boat Prep app. Suggest one different meal for a meal plan using the fish or seafood named, "
+        "following the skipper's suggestion phrase (a dish, cuisine or style, e.g. curry, salad, soup, Thai, with rice or noodles, fishcakes). "
+        "Keep it practical to cook on a boat, list every ingredient with a quantity, and keep the recipe to short clear instructions. "
+        'Reply with JSON only, no code fences: {"meal": {"name": "", "meal_type": "breakfast|lunch|dinner", "recipe": "", "ingredients": [""]}}.')
+
+
+def parse_meal(text: str) -> dict:
+    match = re.search(r"\{.*\}", text, re.S)
+    if not match:
+        raise ValueError("no JSON")
+    meal = _meal(_d(json.loads(match.group(0)).get("meal")))
+    if not meal["name"]:
+        raise ValueError("no meal")
+    return meal
+
+
 def parse_fish(text: str) -> dict:
     match = re.search(r"\{.*\}", text, re.S)
     if not match:
@@ -100,8 +122,7 @@ def parse_fish(text: str) -> dict:
         "toxins": _l(r.get("toxins"), 6),
         "batter": {"name": _s(bat.get("name"), 80), "ingredients": _l(bat.get("ingredients"), 15, 120), "steps": _l(bat.get("steps"), 10)},
         "sushi": {"suitable": sushi.get("suitable") is True, "why": _s(sushi.get("why"), 400)},
-        "meal": {"name": _s(meal.get("name"), 80), "meal_type": meal.get("meal_type") if meal.get("meal_type") in ("breakfast", "lunch", "dinner") else "dinner",
-                 "recipe": _s(meal.get("recipe"), 1000), "ingredients": _l(meal.get("ingredients"), 30, 120)},
+        "meal": _meal(meal),
     }
 
 
@@ -157,6 +178,26 @@ async def fish_whisperer(file: UploadFile = File(...), lat: Optional[float] = Fo
     await db.fish_catches.insert_one(doc)
     log_item = await log_catch(user, boat_id, owner_id, doc, _s(when, 40))
     return {"catch": {**_out(doc), "has_photo": bool(stored)}, "asks_left": left, "log_item": log_item}
+
+
+class MealIn(BaseModel):
+    phrase: str = Field("", max_length=200)
+
+
+# Suggest Something Else...: a new meal for this catch, from the skipper's phrase; it replaces the catch's meal.
+@router.post("/ai/fish/{catch_id}/meal")
+async def fish_meal(catch_id: CatchId, body: MealIn, user: dict = Depends(get_current_user)):
+    doc = await db.fish_catches.find_one({"catch_id": catch_id, "user_id": user["user_id"], "is_deleted": False}, {"_id": 0, "report": 1})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Catch not found")
+    r = doc.get("report") or {}
+    sp = r.get("species") or {}
+    fish = " ".join(x for x in (sp.get("common_name"), f"({sp['scientific_name']})" if sp.get("scientific_name") else "") if x) or "this fish"
+    prompt = (f"Fish or seafood: {fish}.\nThe meal already suggested (give something different): {(r.get('meal') or {}).get('name') or 'none'}.\n"
+              f"Suggestion phrase: {_s(body.phrase, 200) or 'anything different'}")
+    meal, left = await _run(user, "fish_meal", prompt, parse_meal, {"name": "Magic Fish Whisperer meal", "count": 1}, MEAL, "The Magic Fish Whisperer")
+    await db.fish_catches.update_one({"catch_id": catch_id, "user_id": user["user_id"]}, {"$set": {"report.meal": meal}})
+    return {"meal": meal, "asks_left": left}
 
 
 def catch_label(doc: dict, who: str, when: str) -> str:
