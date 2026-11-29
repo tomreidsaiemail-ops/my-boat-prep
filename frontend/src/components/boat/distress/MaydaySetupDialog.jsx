@@ -25,10 +25,12 @@ export const maydayReady = (b = {}, items = []) => { const need = radioFields(it
 
 const Tick = ({ testId }) => <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--green)]" data-testid={testId} />;
 const tid = (k) => `mayday-setup-${k.replace(/_/g, "-")}`;
+// Still needed for MAYDAY: yellow until it's filled in or confirmed.
+const box = (need) => `rounded-md p-1.5 ${need ? "bg-yellow-200 ring-2 ring-yellow-500" : ""}`;
 
 // Filled in: the value and a tick, with a pencil to change it.
 const Shown = ({ k, label, value, onEdit }) => (
-  <div className="flex min-w-0 flex-col gap-1" data-testid={tid(k)}>
+  <div className="flex min-w-0 flex-col gap-1 p-1.5" data-testid={tid(k)}>
     <span className="field-label">{label}</span>
     <div className="flex min-h-11 items-center gap-2">
       <Tick testId={`${tid(k)}-tick`} />
@@ -41,13 +43,14 @@ const Shown = ({ k, label, value, onEdit }) => (
 );
 
 // Already filled in: shown with a tick. Otherwise a box to type it, ticked once it's right.
-const SetupField = ({ k, label, boat, onChange, clean = (v) => v, save = (v) => onChange(k, v), input = {} }) => {
+const SetupField = ({ k, label, boat, onChange, clean = (v) => v, save = (v) => onChange(k, v), input = {}, required = true }) => {
   const ok = OK[k](boat);
   const [edit, setEdit] = useState(!ok);
   const [text, setText] = useState(real(boat[k]) ? String(boat[k]) : "");
   if (!edit) return <Shown k={k} label={label} value={String(boat[k])} onEdit={() => setEdit(true)} />;
+  const need = required && !ok;
   return (
-    <div className="flex min-w-0 flex-col gap-1" data-testid={tid(k)}>
+    <div className={`flex min-w-0 flex-col gap-1 ${box(need)}`} data-testid={tid(k)} data-needed={need || undefined}>
       <label htmlFor={tid(k)} className="field-label">{label}</label>
       <div className="flex items-center gap-2">
         <input id={tid(k)} value={text} onChange={(e) => { const v = clean(e.target.value); setText(v); save(v); }} className="field-input min-w-0 flex-1" data-testid={`${tid(k)}-input`} {...input} />
@@ -61,7 +64,7 @@ const BoatTypeSetup = ({ boat, onChange }) => {
   const [edit, setEdit] = useState(!OK.boat_type(boat));
   if (!edit) return <Shown k="boat_type" label="Boat type" value={boat.boat_type} onEdit={() => setEdit(true)} />;
   return (
-    <div className="flex min-w-0 items-end gap-2" data-testid={tid("boat_type")}>
+    <div className={`flex min-w-0 items-end gap-2 ${box(!OK.boat_type(boat))}`} data-testid={tid("boat_type")} data-needed={!OK.boat_type(boat) || undefined}>
       <div className="min-w-0 flex-1"><BoatTypeField value={boat.boat_type || ""} onChange={(v) => onChange("boat_type", v, true)} /></div>
       {OK.boat_type(boat) && <Tick testId={`${tid("boat_type")}-tick`} />}
     </div>
@@ -75,7 +78,7 @@ const ColourSetup = ({ k, label, boat, onChange }) => {
   if (!edit) return <Shown k={k} label={label} value={boat[k]} onEdit={() => setEdit(true)} />;
   const ok = OK[k](boat);
   return (
-    <div className="flex min-w-0 flex-col gap-1" data-testid={tid(k)}>
+    <div className={`flex min-w-0 flex-col gap-1 ${box(!ok)}`} data-testid={tid(k)} data-needed={!ok || undefined}>
       <label htmlFor={tid(k)} className="field-label">{label}</label>
       <div className="flex items-center gap-2">
         <select id={tid(k)} value={pick} onChange={(e) => { setPick(e.target.value); onChange(k, e.target.value, true); }} className="field-input min-w-0 flex-1" data-testid={`${tid(k)}-select`}>
@@ -142,8 +145,8 @@ export const MaydaySetupDialog = ({ boat, lines, ready, onChange, onClose }) => 
           <ColourSetup k="hull_colour" label="Hull colour" boat={boat} onChange={change} />
           <ColourSetup k="deck_colour" label="Deck colour" boat={boat} onChange={change} />
           <div className="col-span-2 flex flex-col gap-1">
-            <SetupField k="mmsi" label="MMSI (optional)" boat={boat} onChange={change} clean={(v) => v.replace(/\D/g, "").slice(0, 9)} input={{ inputMode: "numeric", placeholder: "9 digits", className: "field-input min-w-0 flex-1 font-mono" }} />
-            <p className="text-xs text-[var(--muted)]" data-testid="mayday-setup-mmsi-note">Added to Other information. Leave it empty if you have no MMSI.</p>
+            <SetupField k="mmsi" label="MMSI (optional)" boat={boat} onChange={change} required={false} clean={(v) => v.replace(/\D/g, "").slice(0, 9)} input={{ inputMode: "numeric", placeholder: "9 digits", className: "field-input min-w-0 flex-1 font-mono" }} />
+            <p className="px-1.5 text-xs text-[var(--muted)]" data-testid="mayday-setup-mmsi-note">Added to Other information. Leave it empty if you have no MMSI.</p>
           </div>
         </div>
         <ol className="flex list-decimal flex-col gap-1 rounded-md border-2 border-[var(--red)] bg-red-50 py-3 pl-8 pr-3 text-sm" data-testid="mayday-setup-script">
@@ -157,7 +160,7 @@ export const MaydaySetupDialog = ({ boat, lines, ready, onChange, onClose }) => 
             <div className="grid grid-cols-2 gap-2.5">
               <SetupField k="shore_name" label="Shore contact name" boat={boat} onChange={change} input={{ maxLength: 60, placeholder: "Their name" }} />
               <SetupField k="shore_email" label="Shore contact email" boat={boat} onChange={change} clean={(v) => v.slice(0, 254)} input={{ type: "email", placeholder: "shore@email.com" }} />
-              <div className="col-span-2"><SetupField k="shore_phone" label="Shore contact phone (optional)" boat={boat} onChange={change} clean={(v) => v.slice(0, 30)} input={{ type: "tel", placeholder: "Mobile, e.g. +64 21 555 1234" }} /></div>
+              <div className="col-span-2"><SetupField k="shore_phone" label="Shore contact phone (optional)" boat={boat} onChange={change} required={false} clean={(v) => v.slice(0, 30)} input={{ type: "tel", placeholder: "Mobile, e.g. +64 21 555 1234" }} /></div>
               <p className={`col-span-2 -mt-1 text-xs ${real(boat.shore_phone) && !OK.shore_phone(boat) ? "font-bold text-[var(--red)]" : "text-[var(--muted)]"}`} data-testid="mayday-setup-shore-phone-note">
                 {real(boat.shore_phone) && !OK.shore_phone(boat) ? "Use the international format, e.g. +64 21 555 1234" : "With a mobile, a confirmed MAYDAY or PAN-PAN is also texted to them."}
               </p>
@@ -166,7 +169,7 @@ export const MaydaySetupDialog = ({ boat, lines, ready, onChange, onClose }) => 
           <NoneTick checked={!!boat.no_shore} onChange={(v) => change("no_shore", v)} label="No shore contact" testId="mayday-setup-no-shore" />
         </div>
         <p className={`flex items-center gap-2 text-sm font-bold ${ready ? "text-emerald-800" : "text-[var(--muted)]"}`} data-testid="mayday-setup-status">
-          {ready ? <><Tick testId="mayday-setup-ready-tick" /> MAYDAY is set up</> : "Fill in or confirm anything without a tick to finish setting MAYDAY up."}
+          {ready ? <><Tick testId="mayday-setup-ready-tick" /> MAYDAY is set up</> : "Fill in or confirm the yellow fields to finish setting MAYDAY up."}
         </p>
         <button type="button" className="btn-solid h-12 justify-center" onClick={onClose} data-testid="mayday-setup-done-btn">Done</button>
       </DialogContent>
