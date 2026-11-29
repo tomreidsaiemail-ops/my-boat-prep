@@ -1,0 +1,37 @@
+{
+  "summary": "Tested Fish Whisperer meal-plan bubbles, the Fishing hop bubble and Suggest Something Else... on mobile (390x844) as test-user-pro, plus backend guard tests. Almost everything works. Bubbles: the fish-hop-tonight bubble appears on the Magic Fish Whisperer list and opens Tonight's meal plan. After Add, fish-plan-bubbles lists Tonight's plus any plan just added to; tapping one closes the Whisperer window (or leaves the MFW list) and opens that plan with the meal showing. Fishing bubble: shows on Tonight's meal plan and on Meal Plan once a fish meal was added (heading saved with fish:true in the DB). It is absent from a Meal Plan with no fish meal. It opens the Whisperer window when there is no MFW list and the MFW list when there is one. Suggest dialog: label and placeholder match exactly, the textarea gets focus, Cancel changes nothing, and while busy it shows 'Thinking...' with both buttons disabled. One real suggestion ran ('Fishcakes with noodles' -> 'Ginger & Lime Seabream Fishcakes with Soy Noodles', 5.4s, 200, {meal:{name,meal_type,recipe,ingredients},asks_left:1}). The dialog closed, a toast showed, and the name and recipe were replaced. Add to my Common Meals and Add were fresh again, and the new meal was saved (it showed after a page reload). One bug: re-opening the same catch from the Catch log without closing the window or reloading shows the OLD meal.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ai/fish/{catch_id}/meal", "issue": "Uses quota.consume for every user, never consume_fish. A free user who still has free Fish Whisperer scans but no general Magic gets a 429 here. Confirm this is intended."},
+      {"endpoint": "POST /api/ai/fish/{catch_id}/meal", "issue": "_run kind 'fish_meal': check KIND_FEATURE in usage.py has 'fish_meal'. If not, AI usage is recorded under the default 'MLG' feature instead of Fish Whisperer."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CatchLog + FishReport AddToMeals", "issue": "After a suggestion, tapping 'All catches' (catch-log-back-btn) and re-opening the same catch shows the OLD meal until the Whisperer window or MFW list is closed or the page is reloaded. Cause: CatchLog keeps the catches from GET /me/catches in its own `list` state and is never told about the new meal, and AddToMeals starts again from useState(c.report.meal). Reproduced with a mocked /meal response: the name changed to the mock, then after back + re-open it went back to the old meal. Fix: pass an onMeal callback from FishReport/CatchLog that updates list[catch].report.meal (and `open`), and update `result` in FishWhispererDialog for the new-catch report.", "selector": "[data-testid=catch-log-back-btn], [data-testid=fish-meal-name]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Suggest Something Else dialog (mobile 390px)", "issues": ["The dialog runs almost edge to edge (about 2px side margin) with square-looking edges over the Whisperer window. A small side margin or rounded corners would look tidier. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fish_suggest_meal.py", "/app/test_reports/pytest/fish_suggest_meal.xml"],
+  "action_items": [
+    "Keep the Catch log's catch list (and the new-catch `result`) up to date after Suggest Something Else..., so that re-opening the catch in the same session shows the new meal.",
+    "Optional: decide whether free users with free Fish Whisperer scans left can use Suggest (it uses general Magic now), and check that KIND_FEATURE has fish_meal."
+  ],
+  "critical_code_review_comments": [
+    "FishReport AddToMeals: useState(first) never resyncs if the `c` prop changes on the same mounted instance. It is safe now only because CatchLog remounts it. Adding key={c.catch_id} would make that explicit.",
+    "SuggestMeal: a 429 error is skipped silently (it relies on the global MagicLimitDialog). That is fine as long as the interceptor always shows the dialog.",
+    "BoatPrep {hopRow || fishHop}: if the MFW list ever gets a HOPS entry, the Tonight bubble will silently disappear.",
+    "Empty phrase is allowed and sends {phrase:''}; the backend uses 'anything different'. That is acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_fish_suggest_meal.py"],
+  "success_rate": {"backend": "100% (7/7 pytest + 1 real AI call OK)", "frontend": "~93% (all 5 features pass; 1 stale-meal-on-reopen bug)"},
+  "seed_data_creation": "Pytest creates and deletes its own TEST_fishmeal_* user, session, magic_quota and catch. The UI run made 'Tonight's meal plan' and the 'Magic Fish Whisperer' list, set home_list to MFW, and added the fish meal to Meal Plan twice. All of that was undone by restoring the test-user-pro/main user_boats doc from a backup taken just before the tests (updated_at set to now). The catch's meal was put back to 'Thai Red Curry Seabream with Jasmine Rice'. The 1 Magic used by the real suggestion was not refunded: test-user-pro now has purchased_allowance 1.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "test-user-pro has 1 Magic left. It has no Tonight's meal plan and no MFW list again (restored), and home_list is boatInventory. Mock /api/ai/fish/*/meal with page.route to test the UI without spending Magic. When the MFW list is home, the fish-tab-log/catch-* testids appear twice (in the page and in the dialog), so scope selectors to [data-testid=fish-dialog]. The app may open on Welcome.",
+  "rca of the issue": "Stale meal: CatchLog.jsx keeps list from GET /me/catches, and setOpen(c) passes that stale object to FishReport. SuggestMeal's onMeal only changes AddToMeals' local state, so the parent never learns about the new meal."
+}

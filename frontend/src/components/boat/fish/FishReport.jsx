@@ -74,7 +74,7 @@ const AddToPlan = ({ meal, plans }) => {
   );
 };
 
-const AddToMeals = ({ meal: first, fish, plans, catchId }) => {
+const AddToMeals = ({ meal: first, fish, plans, catchId, onMeal }) => {
   const [meal, setMeal] = useState(first);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -95,14 +95,14 @@ const AddToMeals = ({ meal: first, fish, plans, catchId }) => {
       <button type="button" className="btn-solid h-11 w-full justify-center gap-2" onClick={add} disabled={busy || done} data-testid="fish-add-meal-btn">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UtensilsCrossed className="h-4 w-4" />} {done ? "Added to Common Meals" : "Add to my Common Meals"}
       </button>
-      {catchId && <SuggestMeal catchId={catchId} fish={fish} onMeal={(m) => { setMeal(m); setDone(false); }} />}
+      {catchId && <SuggestMeal catchId={catchId} fish={fish} onMeal={(m) => { setMeal(m); setDone(false); onMeal?.(m); }} />}
       {plans && <AddToPlan key={meal.name} meal={meal} plans={plans} />}
     </Section>
   );
 };
 
 // The Magic Fish Whisperer's report for one catch.
-export const FishReport = ({ c, imperial, preview, plans }) => {
+export const FishReport = ({ c, imperial, preview, plans, onMeal }) => {
   const r = c.report;
   const sp = r.species;
   const shell = r.kind === "shellfish";
@@ -164,7 +164,7 @@ export const FishReport = ({ c, imperial, preview, plans }) => {
         <p className="font-bold" data-testid="fish-sushi-verdict">{shell ? (r.sushi.suitable ? "Can be eaten raw when gathered safely" : "Cook it, don't eat it raw") : r.sushi.suitable ? "Suitable for sushi" : "Not recommended for sushi"}</p>
         {r.sushi.why && <p>{r.sushi.why}</p>}
       </Section>
-      <AddToMeals meal={r.meal} fish={sp.common_name} plans={plans} catchId={c.catch_id} />
+      <AddToMeals key={c.catch_id} meal={r.meal} fish={sp.common_name} plans={plans} catchId={c.catch_id} onMeal={onMeal} />
     </div>
   );
 };

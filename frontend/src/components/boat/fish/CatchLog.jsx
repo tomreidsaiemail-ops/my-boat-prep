@@ -35,7 +35,10 @@ export const CatchLog = ({ online, imperial, refreshKey, onCount, view = "list",
           <button type="button" className="btn-ghost h-10 gap-1 px-3 text-sm" onClick={() => setOpen(null)} data-testid="catch-log-back-btn"><ChevronLeft className="h-4 w-4" /> {view === "map" ? "Back to the map" : "All catches"}</button>
           <button type="button" className="icon-btn text-[var(--red)]" aria-label="Remove this catch" onClick={() => setDoomed({ ...open, name: open.report.species.common_name })} data-testid="catch-log-delete-btn"><Trash2 className="h-5 w-5" /></button>
         </div>
-        <FishReport c={open} imperial={imperial} plans={plans} />
+        <FishReport c={open} imperial={imperial} plans={plans} onMeal={(meal) => {
+          const fresh = (c) => (c.catch_id === open.catch_id ? { ...c, report: { ...c.report, meal } } : c);
+          setOpen(fresh); setList((l) => l?.map(fresh));
+        }} />
         <ConfirmDelete item={doomed} title="Remove this catch?" note="It will be removed from your catch log." onConfirm={remove} onClose={() => setDoomed(null)} testId="catch-delete" />
       </div>
     );

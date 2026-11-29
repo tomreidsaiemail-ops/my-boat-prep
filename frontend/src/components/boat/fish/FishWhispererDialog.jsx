@@ -103,7 +103,7 @@ export const FishWhisperer = ({ online, gps, imperial, helpItems, logParams, onL
       <div className={tab === "new" ? "hidden" : ""}><CatchLog online={online} imperial={imperial} refreshKey={logKey} onCount={setCount} view={tab === "map" ? "map" : "list"} plans={plans} /></div>
       {tab === "new" && (result ? (
         <>
-          <FishReport c={result} imperial={imperial} preview={shot?.preview} plans={plans} />
+          <FishReport c={result} imperial={imperial} preview={shot?.preview} plans={plans} onMeal={(meal) => { setResult((r) => ({ ...r, report: { ...r.report, meal } })); setLogKey((k) => k + 1); }} />
           <button type="button" className="btn-ghost h-12 justify-center gap-2" onClick={reset} data-testid="fish-another-btn"><Camera className="h-4 w-4" /> Photo another fish</button>
         </>
       ) : (
