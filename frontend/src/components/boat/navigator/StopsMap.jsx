@@ -57,7 +57,8 @@ export const StopsMap = ({ legs, onPlace = () => {}, onPrepare = () => {}, quick
   // quick: the stop a tap drops. Read only: the stop whose details are shown.
   const [pick, setPick] = useState(() => (quick ? stops.findIndex((s) => !s.pos) : -1));
   const [pop, setPop] = useState(-1); // read only: the stop whose pop up is open
-  const toggle = (i) => { const on = live.current.pick !== i; setPick(on ? i : -1); setPop(on ? i : -1); };
+  // A pin on the map: its details under the list, and the pop up. A stop in the list: just the details.
+  const toggle = (i, popUp = true) => { const on = live.current.pick !== i; setPick(on ? i : -1); setPop(on && popUp ? i : -1); };
   const [, setMoved] = useState(0); // re-renders the popup as the map pans and zooms
   const el = useRef(null);
   const map = useRef(null);
@@ -143,7 +144,7 @@ export const StopsMap = ({ legs, onPlace = () => {}, onPrepare = () => {}, quick
       {!quick && <ol className="flex flex-col gap-1.5">
         {stops.map((s, i) => (
           <li key={i} className="flex flex-col gap-1">
-            <button type="button" onClick={() => toggle(i)} aria-pressed={pick === i}
+            <button type="button" onClick={() => toggle(i, false)} aria-pressed={pick === i}
               className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border-2 px-2 py-1.5 text-left text-sm [transition:background-color_.15s] ${pick === i ? "border-amber-500 bg-amber-50" : "border-[var(--line)] bg-white"}`} data-testid={`stops-map-stop-${i}`}>
               <span className={`route-pin shrink-0 ${i === 0 ? "route-pin-start" : i === stops.length - 1 ? "route-pin-end" : ""}`}>{i + 1}</span>
               <span className="min-w-0 flex-1 break-words font-bold">{s.name}</span>
