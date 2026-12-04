@@ -79,7 +79,8 @@ export const BatchZonePrompt = ({ open, zones, counts = {}, onZone, onWholeBoat,
   const option = (z) => <ZoneOption key={z.label} z={z} on={pick?.label === z.label} glow={go && isGalley(z)} count={counts[z.colour]} onPick={setPick} />;
   // Folding the first section away also dismisses the opt-in warning.
   const shutOne = (k) => { if (k === "how" && !shut.how) setDismissed(true); setShut((x) => ({ ...x, [k]: !x[k] })); };
-  const next = (s) => { if (step === "how") setDismissed(true); setShut((x) => ({ ...x, [step]: true })); setStep(s); };
+  // The plan's Continue... picks Galley – Orange for them.
+  const next = (s) => { if (step === "how") setDismissed(true); if (s === "go") setPick(list.find(isGalley)); setShut((x) => ({ ...x, [step]: true })); setStep(s); };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-sm overflow-y-auto rounded-lg border-2 border-[var(--navy)] p-4" aria-describedby={undefined} data-testid="batch-zone-prompt">

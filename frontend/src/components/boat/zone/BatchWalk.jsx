@@ -17,10 +17,9 @@ export const HOW_LINES = [
 export const PLAN_LINES = [
   "Have an idea what cupboards are in your zone, the galley say",
   "Take as many cupboard contents photos before you get started",
-  "Be familiar with scanning boxes and folders and putting them in cupboards (you can easily add them to a well named cupboard)",
-  "Separately photo boxes or folders, laying out the contents\n(you can return the items to their box or folder after photographing them)",
+  "Separately photo boxes or folders, laying out the contents",
   "If cupboard items are obscured, take them out so they are in the photo",
-  "Pick Galley below and we can get started",
+  "Galley will be selected for you on \"Continue...\"",
 ];
 export const SCAN_LINES = [
   "Select a drawer, e.g. the Cutlery Drawer",
