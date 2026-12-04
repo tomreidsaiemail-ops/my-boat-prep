@@ -32,12 +32,13 @@ export const BatchAreaForm = ({ open, zone, boat, existing, batchNames, full, on
   const [noPhoto, setNoPhoto] = useState("");
   const [cupsOpen, setCupsOpen] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [shownCutlery, setShownCutlery] = useState(false);
   const walkOn = walk && isGalley(zone);
   const [stage, setStage] = useState("scan");
   const [shown, setShown] = useState({ scan: true, another: true });
   const input = useRef(null);
   const body = useRef(null);
-  const reset = () => { setName(""); setBlob(null); setPreview(""); setError(""); setWhere(""); setNoPhoto(""); setCupsOpen(true); };
+  const reset = () => { setName(""); setBlob(null); setPreview(""); setError(""); setWhere(""); setNoPhoto(""); setCupsOpen(true); setShownCutlery(false); };
   useEffect(() => { if (open) reset(); }, [open]);
   useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
   const clash = name.trim() && existing.find((a) => same(a.name, name));
@@ -65,7 +66,10 @@ export const BatchAreaForm = ({ open, zone, boat, existing, batchNames, full, on
     body.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
   const pickCup = (a) => { setName(a.name); setWhere(a.where || ""); setError(""); setCupsOpen(false); };
-  const showCutlery = () => { const a = waiting.find((x) => same(x.name, "Cutlery Drawer")); if (a) pickCup(a); else { setName("Cutlery Drawer"); setError(""); } };
+  // Walkthrough step 1: Show me picks the Cutlery Drawer; then Undo puts it all back as before.
+  const showCutlery = () => { const a = waiting.find((x) => same(x.name, "Cutlery Drawer")); if (a) pickCup(a); else { setName("Cutlery Drawer"); setError(""); } setShownCutlery(true); };
+  const undoCutlery = () => { setName(""); setWhere(""); setError(""); setCupsOpen(true); setShownCutlery(false); };
+  const showMe = !coach ? null : shownCutlery ? { label: "Undo", onClick: undoCutlery } : !name.trim() ? { label: "Show me", onClick: showCutlery } : null;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -73,11 +77,11 @@ export const BatchAreaForm = ({ open, zone, boat, existing, batchNames, full, on
         <DialogHeader>
           {zone && <ZoneBanner zone={zone} boat={boat} testId="batch-area-zone-banner" />}
           {walkOn && <BatchAreaWalk stage={stage} shown={shown} count={batchNames.length} marks={{ name: !!name.trim(), where: !!where.trim(), photo: !!blob }} onToggle={(k) => setShown((s) => ({ ...s, [k]: !s[k] }))}
-            onDone={() => { setStage("review"); setShown({ scan: false, another: false, review: true }); }} onShowMe={coach && !name.trim() ? showCutlery : undefined} />}
+            onDone={() => { setStage("review"); setShown({ scan: false, another: false, review: true }); }} onShowMe={showMe} />}
           <DialogTitle className="font-display text-xl font-extrabold uppercase tracking-tight">{zone ? `New ${zone.label} cupboard` : "New cupboard"}</DialogTitle>
           <DialogDescription>Name the cupboard, locker, fridge or drawer, then take a photo of what's inside.</DialogDescription>
         </DialogHeader>
-        {waiting.length > 0 && <ZoneCupboardChips zone={zone} cups={waiting} name={name} open={cupsOpen} onToggle={() => setCupsOpen(!cupsOpen)} onPick={pickCup} glowName={coach && !name.trim() ? "Cutlery Drawer" : ""} />}
+        {waiting.length > 0 && <ZoneCupboardChips zone={zone} cups={waiting} name={name} open={cupsOpen} onToggle={() => setCupsOpen(!cupsOpen)} onPick={(a) => { setShownCutlery(false); pickCup(a); }} glowName={coach && !name.trim() ? "Cutlery Drawer" : ""} glowPicked={coach && shownCutlery} />}
         {zone && <AreaNamePicker zone={zone} name={name} used={[...existing.map((a) => a.name), ...batchNames]} onPick={(n) => { setName(n); setError(""); }} />}
         <input autoFocus={!zone} value={name} maxLength={120} onChange={(e) => { setName(e.target.value); setError(""); }} placeholder={zone ? `e.g. ${zone.label} - port cupboard under the bench` : "e.g. Aft starboard lazarette"}
           aria-label="Cupboard name" className="field-input" data-testid="batch-area-name-input" />
