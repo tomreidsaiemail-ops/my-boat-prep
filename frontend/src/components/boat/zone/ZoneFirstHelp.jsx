@@ -48,11 +48,10 @@ export const ZoneFirstHelp = ({ help, count, t, scanning, onSample, onOwn }) => 
     );
   }
   return (
-    <div className="flex flex-col gap-2" data-testid={`${t}-first-help`}>
-      <p className={BOX} data-testid={`${t}-first-help-text`}>{help.made ? "We've added a Cutlery Drawer to your Galley. " : ""}Would you like some help Magic Scanning the Cutlery Drawer?<br />Yes, I&apos;d also like to know more about &quot;Find&quot;.</p>
-      <button type="button" disabled={scanning} onClick={() => { setShown(true); setAsk(true); }} data-testid={`${t}-first-help-yes-btn`}
-        className="inline-flex h-9 items-center gap-1.5 self-start rounded-full border-2 border-orange-600 bg-orange-500 px-4 text-sm font-extrabold text-white shadow-sm hover:bg-orange-600 active:scale-95 disabled:opacity-70 [transition:background-color_.15s,transform_.1s]">
-        {scanning ? <><Loader2 className="h-4 w-4 animate-spin" /> Scanning the Cutlery Drawer...</> : "Please show me..."}
+    <div className={`${BOX} flex flex-col gap-2`} data-testid={`${t}-first-help`}>
+      <p data-testid={`${t}-first-help-text`}>{help.made ? "We've added a Cutlery Drawer to your Galley. " : ""}Would you like some help Magic Scanning the Cutlery Drawer?<br />Yes, I&apos;d also like to know more about &quot;Find&quot;.</p>
+      <button type="button" disabled={scanning} onClick={() => { setShown(true); setAsk(true); }} data-testid={`${t}-first-help-yes-btn`} className="btn-solid h-10 self-start gap-2 px-6">
+        {scanning ? <><Loader2 className="h-4 w-4 animate-spin" /> Scanning the Cutlery Drawer...</> : "Continue"}
       </button>
       {ask && <SampleScan t={t} onClose={() => setAsk(false)} onSample={() => { setAsk(false); onSample(); }} onOwn={(e) => { onOwn(e); setAsk(false); }} />}
     </div>
