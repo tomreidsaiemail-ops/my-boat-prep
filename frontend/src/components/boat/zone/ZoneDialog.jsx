@@ -152,7 +152,7 @@ export const ZoneDialog = ({ zone, boat, online, areaCount = 0, rows, renderArea
         {onQuickAdd && <QuickCupboards zone={zone} onAdd={onQuickAdd} onDone={onQuickDone} t={t} coach={coach} />}
         {areaCount > 0 && <p className="text-center text-xs text-[var(--muted)]" data-testid={`${t}-area-count`}>{areaCount} {areaCount === 1 ? "cupboard" : "cupboards"} already in {zone.label}</p>}
         {onDeleteZone && <DeleteZone zone={zone} summary={deleteSummary} onDelete={onDeleteZone} t={t} />}
-        {findDone && <p className={GUIDE_BOX} data-testid={`${t}-find-done-hint`}>See highlighting above showing {findDone} items. Click Done, this will take you back to the Home screen where you can click the Search icon (magnifying glass icon) just below your vessel name to continue this Magic Scan and Find walkthrough.</p>}
+        {findDone && <p className={GUIDE_BOX} data-testid={`${t}-find-done-hint`}>See highlighting above showing {findDone} items. Click Done, this will take you back to the Home screen where you can click the Search icon (magnifying glass icon) just below your vessel name to continue this Magic Scan and Find section of the Boat Inventory Walkthrough.</p>}
         <button type="button" className={`btn-solid h-12 shrink-0 justify-center ${findDone ? "mbp-glow" : ""}`} disabled={!!busy} onClick={onClose} data-testid={`${t}-done-btn`}>Done</button>
       </DialogContent>
     </Dialog>
