@@ -34,7 +34,7 @@ export const ANOTHER_LINES = [
   "Again you are going to upload its photo",
   "Again you are going to click Confirm, and add another",
   "You are going to repeat this for each cupboard, and then the Galley is fully scanned.",
-  <>Repeat this for all cupboards in each zone, and then <b className="font-black">Review Batch</b></>,
+  "Repeat for all cupboards in each zone, and then you can find anything on your boat",
 ];
 export const reviewLines = (n) => [
   "If you scanned 4 cupboards it will say \"Review Batch (4 cupboards)\" below",
