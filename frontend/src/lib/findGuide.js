@@ -25,12 +25,8 @@ export const useFindGuide = () => {
 const WORDS = ["Fork", "Bottle opener"];
 const hasWord = (w, name) => new RegExp(`\\b${w}s?\\b`, "i").test(name || "");
 export const isFindWord = (name) => WORDS.some((w) => hasWord(w, name));
-// The sample words in the inventory, but only while the sample is the boat's only photo.
-export const findWords = (boat, areas) => {
-  const photos = areas.reduce((n, a) => n + areaPhotos(a).length, 0) + (boat?.zone_maps || []).filter((m) => m.kind !== "overview").length;
-  if (photos > 1) return [];
-  return WORDS.filter((w) => areas.some((a) => (a.items || []).some((i) => !i.removed && hasWord(w, i.name))));
-};
+// The sample words still in the inventory, for the Find step after the sample scan.
+export const findWords = (areas) => WORDS.filter((w) => areas.some((a) => (a.items || []).some((i) => !i.removed && hasWord(w, i.name))));
 
 // Welcome's 'Help me get started with that Cutlery Drawer example': Boat Inventory opens the Galley (made if missing) for the sample Magic Scan tour.
 export const GALLEY_TOUR = "mbp:galley-tour";

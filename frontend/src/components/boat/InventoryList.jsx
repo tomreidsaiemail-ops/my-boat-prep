@@ -422,7 +422,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
   const [batchGlow, setBatchGlow] = useState(false);
   const [optInGlow, setOptInGlow] = useState(false);
   const showBatchHint = batchHint && !readOnly && !!boat && !boat.owner_id && !zone && !["review", "save", "done"].includes(findStage)
-    && !(findStage === "search" && findWords(boat, areas).length > 0);
+    && !(findStage === "search" && findWords(areas).length > 0);
   const continueBatch = () => {
     localStorage.removeItem(batchKey); setBatchHint(false); setBatchGlow(true);
     setTimeout(() => document.querySelector('[data-testid="inventory-batch-zone-btn"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);

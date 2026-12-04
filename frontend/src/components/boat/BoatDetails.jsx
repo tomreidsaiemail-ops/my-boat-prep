@@ -131,7 +131,6 @@ export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Bo
     return () => clearTimeout(id);
   }, [findOn]);
   const batchBtn = (speak || onOrganise) && (<>
-    {findOn && <p className={GUIDE_BOX} data-testid="find-guide-search-hint">{findHint}</p>}
     <div className="flex flex-nowrap items-center gap-1" data-testid="boat-details-magic-row">
       {speak && <SpeakButton plan={speak.plan} onConfirm={speak.onConfirm} className={`${pill} mr-1`} testId="home-speak" />}
       {onOrganise && <button type="button" onClick={onOrganise} className={pill} data-testid="boat-details-organise-btn">
@@ -146,6 +145,7 @@ export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Bo
       {!admin && onFish && <button type="button" onClick={onFish} className={magicIcon} title="Magic Fish Whisperer" aria-label="Magic Fish Whisperer" data-testid="boat-details-fish-btn"><Fish className="h-5 w-5" /></button>}
       {!admin && onBartender && <button type="button" onClick={onBartender} className={magicIcon} title="Magic Bartender" aria-label="Magic Bartender" data-testid="boat-details-bartender-btn"><Martini className="h-5 w-5" /></button>}
     </div>
+    {findOn && <p className={GUIDE_BOX} data-testid="find-guide-search-hint">{findHint}</p>}
   </>);
 
   if ((complete || collapsed) && !open) return <><div className="flex flex-col gap-2"><Summary boat={boat} onExpand={() => setOpen(true)} tone={tone} />{batchBtn}</div>{dialog}</>;
