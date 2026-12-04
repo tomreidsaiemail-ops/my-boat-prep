@@ -43,14 +43,16 @@ export const reviewLines = (n) => [
   `You can just review this batch of ${n}`,
   <b className="font-black">Click Review Batch</b>,
 ];
-export const scanReviewLines = (done) => [
+// twice: the walkthrough's Cutlery Drawer already has contents (scanned in the earlier walkthrough step).
+export const scanReviewLines = (done, twice = false) => [
   "Grouped by cupboard below",
   "Each cupboard has a review tick (highlighted below)",
   "Under the cupboard are its items",
   "It is best to scroll down and up quickly",
   "Then just click each cupboard as Reviewed",
   "Each cupboard will turn green as it is reviewed",
-  `And press ${done}`,
+  ...(twice ? [<b className="font-black">We have scanned the Cutlery drawer twice as part of the walkthrough, so just Replace all items when prompted</b>] : []),
+  `Press ${done} below`,
 ];
 
 // A yellow walkthrough section that folds away.
