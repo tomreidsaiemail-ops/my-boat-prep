@@ -30,13 +30,15 @@ const SampleScan = ({ onSample, onOwn, onClose, t }) => {
 // The first zone window anyone opens. Galley: help Magic Scanning its Cutlery Drawer; other zones: open a cupboard, or create one.
 export const ZoneFirstHelp = ({ help, count, t, scanning, onSample, onOwn }) => {
   const [ask, setAsk] = useState(false);
+  const [shown, setShown] = useState(false);
   const galley = help.kind === "galley";
   useHold(`${t}-quick`, !galley && !count);
-  // The Cutlery Drawer (opened below): its photo icon and both Magic Scan buttons stay yellow too, once they show.
+  // The Cutlery Drawer (opened below): its photo icon and both Magic Scan buttons turn yellow once "Please show me..." is pressed.
   const id = galley ? help.id : "";
-  useHold(`inventory-area-photo-${id}`, galley);
-  useHold(`inventory-scan-btn-${id}`, galley);
-  useHold(`inventory-scan-photos-btn-${id}`, galley);
+  const lit = galley && shown;
+  useHold(`inventory-area-photo-${id}`, lit);
+  useHold(`inventory-scan-btn-${id}`, lit);
+  useHold(`inventory-scan-photos-btn-${id}`, lit);
   if (!galley) {
     return (
       <p className={BOX} data-testid={`${t}-first-help-text`}>
@@ -47,10 +49,10 @@ export const ZoneFirstHelp = ({ help, count, t, scanning, onSample, onOwn }) => 
   }
   return (
     <div className="flex flex-col gap-2" data-testid={`${t}-first-help`}>
-      <p className={BOX} data-testid={`${t}-first-help-text`}>{help.made ? "We've added a Cutlery Drawer to your Galley. " : ""}Would you like some help Magic Scanning the Cutlery Drawer?</p>
-      <button type="button" disabled={scanning} onClick={() => setAsk(true)} data-testid={`${t}-first-help-yes-btn`}
-        className="btn-solid min-h-11 self-start gap-2 !border-2 !border-yellow-500 !bg-yellow-300 px-5 !text-[var(--navy)] hover:!bg-yellow-400">
-        {scanning ? <><Loader2 className="h-4 w-4 animate-spin" /> Scanning the Cutlery Drawer...</> : <>Yes, please show me. I&apos;d also like to know more about &quot;Find&quot;...</>}
+      <p className={BOX} data-testid={`${t}-first-help-text`}>{help.made ? "We've added a Cutlery Drawer to your Galley. " : ""}Would you like some help Magic Scanning the Cutlery Drawer?<br />Yes, I&apos;d also like to know more about &quot;Find&quot;.</p>
+      <button type="button" disabled={scanning} onClick={() => { setShown(true); setAsk(true); }} data-testid={`${t}-first-help-yes-btn`}
+        className="inline-flex h-9 items-center gap-1.5 self-start rounded-full border-2 border-orange-600 bg-orange-500 px-4 text-sm font-extrabold text-white shadow-sm hover:bg-orange-600 active:scale-95 disabled:opacity-70 [transition:background-color_.15s,transform_.1s]">
+        {scanning ? <><Loader2 className="h-4 w-4 animate-spin" /> Scanning the Cutlery Drawer...</> : "Please show me..."}
       </button>
       {ask && <SampleScan t={t} onClose={() => setAsk(false)} onSample={() => { setAsk(false); onSample(); }} onOwn={(e) => { onOwn(e); setAsk(false); }} />}
     </div>
