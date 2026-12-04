@@ -74,8 +74,8 @@ export const ScanReviewDialog = ({ scan, onSave, onClose, guide = "", onGuide })
         {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-center text-sm font-bold text-[var(--red)]" data-testid="scan-review-error">{error}</p>}
         {existing > 0 ? (
           <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
-            <button type="button" className={`btn-solid h-12 ${glowSave}`} onClick={() => save("add")} data-testid="scan-review-merge-btn">Add to {scan?.area.name}</button>
-            <button type="button" className="btn-ghost h-12 hover:text-[var(--red)]" onClick={() => save("replace")} data-testid="scan-review-replace-btn">Replace all {existing} {existing === 1 ? "item" : "items"}</button>
+            <button type="button" className="btn-ghost h-12" onClick={() => save("add")} data-testid="scan-review-merge-btn">Add to {scan?.area.name}</button>
+            <button type="button" className={`btn-solid h-12 ${glowSave}`} onClick={() => save("replace")} data-testid="scan-review-replace-btn">Replace all {existing} {existing === 1 ? "item" : "items"}</button>
             <button type="button" className="btn-ghost h-11 border-transparent" onClick={onClose} data-testid="scan-review-cancel-btn">Cancel</button>
           </DialogFooter>
         ) : (
