@@ -11,6 +11,7 @@ import { isGalley } from "@/components/boat/zone/BatchWalk";
 import { ZoneCupboardChips } from "@/components/boat/zone/ZoneCupboardChips";
 import { ConfirmDelete } from "@/components/boat/ConfirmDelete";
 import { WHERE_MAX } from "@/components/boat/inventory/AreaEditDialog";
+import { GUIDE_BOX } from "@/lib/findGuide";
 
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -64,6 +65,7 @@ export const BatchAreaForm = ({ open, zone, boat, existing, batchNames, full, on
     body.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
   const pickCup = (a) => { setName(a.name); setWhere(a.where || ""); setError(""); setCupsOpen(false); };
+  const showCutlery = () => { const a = waiting.find((x) => same(x.name, "Cutlery Drawer")); if (a) pickCup(a); else { setName("Cutlery Drawer"); setError(""); } };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -71,7 +73,7 @@ export const BatchAreaForm = ({ open, zone, boat, existing, batchNames, full, on
         <DialogHeader>
           {zone && <ZoneBanner zone={zone} boat={boat} testId="batch-area-zone-banner" />}
           {walkOn && <BatchAreaWalk stage={stage} shown={shown} count={batchNames.length} marks={{ name: !!name.trim(), where: !!where.trim(), photo: !!blob }} onToggle={(k) => setShown((s) => ({ ...s, [k]: !s[k] }))}
-            onDone={() => { setStage("review"); setShown({ scan: false, another: false, review: true }); }} />}
+            onDone={() => { setStage("review"); setShown({ scan: false, another: false, review: true }); }} onShowMe={coach && !name.trim() ? showCutlery : undefined} />}
           <DialogTitle className="font-display text-xl font-extrabold uppercase tracking-tight">{zone ? `New ${zone.label} cupboard` : "New cupboard"}</DialogTitle>
           <DialogDescription>Name the cupboard, locker, fridge or drawer, then take a photo of what's inside.</DialogDescription>
         </DialogHeader>
@@ -94,6 +96,7 @@ export const BatchAreaForm = ({ open, zone, boat, existing, batchNames, full, on
         {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-center text-sm font-bold text-[var(--red)]" data-testid="batch-area-error">{error}</p>}
         <DialogFooter className="flex-col gap-2 sm:flex-col">
           <button type="button" className="btn-solid h-12" onClick={() => confirm(false)} data-testid="batch-area-confirm-btn">Confirm</button>
+          {lit.another && <p className={GUIDE_BOX} data-testid="batch-area-another-hint">By clicking &quot;Confirm, and add another&quot;, we allow magic scans to run in the background while we describe cupboard locations and upload cupboard photos</p>}
           <button type="button" className={`btn-ghost h-12 ${lit.another ? "mbp-glow" : ""}`} disabled={full} onClick={() => confirm(true)} data-testid="batch-area-confirm-another-btn">Confirm, and add another</button>
           {batchNames.length > 0 && (
             <button type="button" className={`btn-ghost h-12 gap-2 border-[var(--navy)] ${walkOn && stage === "review" ? "mbp-glow" : ""}`} onClick={onClose} data-testid="batch-area-review-btn">

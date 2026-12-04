@@ -1,11 +1,13 @@
 import { ANOTHER_LINES, reviewLines, SCAN_LINES, WalkButton, WalkList, WalkSection } from "@/components/boat/zone/BatchWalk";
+import { ShowMe } from "@/components/boat/welcome/WelcomeHelp";
 
 // The Galley scan's yellow walkthrough: the first cupboard step by step, then how to carry on, then reviewing (stage: scan -> another -> review).
 // marks: name = cupboard picked or typed (tick 1), where = location typed (tick 2), photo = photo chosen (tick 4); both make step 5 bold.
-export const BatchAreaWalk = ({ stage, shown, marks, count, onToggle, onDone }) => (
+// onShowMe: step 1's "Show me" picks the Cutlery Drawer (shown until a cupboard is named).
+export const BatchAreaWalk = ({ stage, shown, marks, count, onToggle, onDone, onShowMe }) => (
   <div className="flex flex-col gap-2" data-testid="batch-area-walk">
     <WalkSection title="Batch Magic Scanning Instructions" open={shown.scan} onToggle={() => onToggle("scan")} testId="batch-area-walk-scan">
-      <WalkList lines={SCAN_LINES} numbered testId="batch-area-walk-scan-list"
+      <WalkList lines={[<>{SCAN_LINES[0]}{onShowMe && <ShowMe onClick={onShowMe} testId="batch-area-walk-show-cutlery-btn" />}</>, ...SCAN_LINES.slice(1)]} numbered testId="batch-area-walk-scan-list"
         ticks={[marks.name && 0, marks.where && 1, marks.photo && 3].filter((i) => i !== false)} bold={marks.where && marks.photo ? [4] : []} />
     </WalkSection>
     {stage !== "scan" && (

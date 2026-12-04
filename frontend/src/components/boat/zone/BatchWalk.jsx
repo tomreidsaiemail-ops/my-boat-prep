@@ -22,7 +22,7 @@ export const PLAN_LINES = [
   "Galley will be selected for you on \"Continue...\"",
 ];
 export const SCAN_LINES = [
-  "Select a drawer, e.g. the Cutlery Drawer",
+  "Select the Cutlery Drawer",
   "Say where it is in the Galley, use the Fridge and Oven as reference points, eye height or waist height also good reference points",
   "See below \"Take or choose a photo\"",
   "Now upload the Cutlery Drawer photo",
