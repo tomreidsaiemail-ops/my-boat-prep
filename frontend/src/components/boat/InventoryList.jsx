@@ -451,6 +451,8 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
     setFocus({ id, at: Date.now() });
   }, [zone]); // eslint-disable-line react-hooks/exhaustive-deps
   const helpArea = () => areas.find((a) => a.id === zoneHelp?.id);
+  // Sample scan saved: its cupboard and items glow yellow in the Galley window until Done.
+  const findCupboard = zone && findStage === "done" && zoneHelp?.kind === "galley" ? helpArea() : null;
   const sampleScan = async () => {
     const a = helpArea();
     if (!a) return;
@@ -573,7 +575,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
         path={q ? [zones[a.id]?.map, parent?.name].filter(Boolean).join(" › ") : ""}
         linked={linked[a.id]} visibleLinked={visibleLinked} onToggleLinked={onToggleLinked}
         onScan={boat && !boat.owner_id ? startScan(a) : undefined} onScanPhotos={boat && !boat.owner_id && areaPhotos(a).length ? () => scanStored(a) : undefined} scanning={scanning === a.id} defaultOpen={!parent && fresh === a.id} coach={coach?.id === a.id ? coach : null}
-        focusAt={focus && (focus.id === a.id || kids.some((k) => k.id === focus.id)) ? focus.at : 0} hiItem={zone && searchFocus ? searchFocus.itemId : null}
+        focusAt={focus && (focus.id === a.id || kids.some((k) => k.id === focus.id)) ? focus.at : 0} hiItem={zone && searchFocus ? searchFocus.itemId : null} findHi={!parent && findCupboard?.id === a.id}
         onShowOnMap={pin ? () => setMapFocus({ ...pin, at: Date.now() }) : undefined}
         onToggle={(i) => toggleItem(a.id, i)}
         onEditItem={(i) => setDialog({ type: "item", area: a, item: i })}
@@ -697,7 +699,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
         onReturn={zone && searchFocus ? () => { setZone(null); onSearchReturn?.(); } : undefined}
         onQuickAdd={zone ? quickAdd(zone) : undefined} onQuickDone={(firstId) => quickDone(zone, firstId)} coach={zoneCoach} onUsual={readOnly ? undefined : addUsual}
         firstHelp={zoneHelp} helpScanning={!!zoneHelp && scanning === zoneHelp.id} onSampleScan={sampleScan} onOwnScan={(e) => { const a = helpArea(); if (a) startScan(a)(e); }}
-        findDone={findStage === "done" && zoneHelp?.kind === "galley"} />
+        findDone={findCupboard ? findCupboard.name : ""} />
       {admin && !readOnly && areas.length > 0 && (
         <button type="button" className="btn-ghost h-11 justify-center text-sm" onClick={publish} data-testid="inventory-publish-defaults-btn">
           <UploadCloud className="h-4 w-4" /> Publish these cupboard names as suggestions for every skipper

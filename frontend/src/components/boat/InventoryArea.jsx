@@ -61,9 +61,10 @@ const AddContent = ({ areaId, onAdd }) => {
   );
 };
 
-export const InventoryArea = ({ area, readOnly, onAdd, onToggle, onEditItem, onDeleteItem, onRename, onDelete, photoButton, onToggleFood, onToggleDrinks, query = "", visible, linked = [], visibleLinked, onToggleLinked, onScan, scanning, defaultOpen = false, focusAt = 0, onShowOnMap, colour, path, subCount = 0, subItems = 0, sub = false, zoneButton, onScanPhotos, expand, coach = null, hiItem = null, children }) => {
+export const InventoryArea = ({ area, readOnly, onAdd, onToggle, onEditItem, onDeleteItem, onRename, onDelete, photoButton, onToggleFood, onToggleDrinks, query = "", visible, linked = [], visibleLinked, onToggleLinked, onScan, scanning, defaultOpen = false, focusAt = 0, onShowOnMap, colour, path, subCount = 0, subItems = 0, sub = false, zoneButton, onScanPhotos, expand, coach = null, hiItem = null, findHi = false, children }) => {
   const [openState, setOpen] = useState(defaultOpen);
   useEffect(() => { if (focusAt) setOpen(true); }, [focusAt]);
+  useEffect(() => { if (findHi) setOpen(true); }, [findHi]);
   // Expand all / Collapse all on the zone row.
   useEffect(() => { if (expand) setOpen(expand.open); }, [expand]);
   // First cupboard: "Upload image for Magic Scan" then "Add a folder or box" each glow 5 seconds.
@@ -86,7 +87,7 @@ export const InventoryArea = ({ area, readOnly, onAdd, onToggle, onEditItem, onD
     // An opened cupboard is light blue; its folders and boxes (and their items) a deeper blue, so they stand apart.
     <li className={`overflow-hidden rounded-lg border-[1.5px] border-[var(--line)] [transition:background-color_.15s] ${sub ? "mx-3 mb-2 border-blue-400 bg-blue-300" : open ? "bg-sky-100" : "bg-white"}`} style={colour ? { borderLeft: `6px solid ${colour}` } : undefined}
       data-testid={`inventory-area-${area.id}`} data-sub={sub ? "true" : "false"}>
-      <div className="flex items-center">
+      <div className={`flex items-center ${findHi ? "mbp-glow" : ""}`} data-find-hi={findHi ? "true" : undefined} data-testid={`inventory-area-head-${area.id}`}>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-2 px-2 text-left sm:gap-3 sm:px-3" data-testid={`inventory-area-toggle-${area.id}`}>
           <ChevronDown className={`h-5 w-5 shrink-0 text-[var(--navy)] [transition:transform_.15s] ${open ? "rotate-180" : ""}`} />
           <span className="flex min-w-0 flex-1 flex-col py-2">
@@ -139,7 +140,7 @@ export const InventoryArea = ({ area, readOnly, onAdd, onToggle, onEditItem, onD
           )}
           <ul>
             {listed.map((i) => (
-              <ContentRow key={i.id} item={i} readOnly={readOnly} query={query} hi={hiItem === i.id} onToggle={() => onToggle(i)} onEdit={() => onEditItem(i)} onDelete={() => onDeleteItem(i)} />
+              <ContentRow key={i.id} item={i} readOnly={readOnly} query={query} hi={findHi || hiItem === i.id} onToggle={() => onToggle(i)} onEdit={() => onEditItem(i)} onDelete={() => onDeleteItem(i)} />
             ))}
             {shownLinks.map((l) => <LinkedRow key={l.key} link={l} query={query} onToggle={onToggleLinked && (() => onToggleLinked(l))} />)}
           </ul>
