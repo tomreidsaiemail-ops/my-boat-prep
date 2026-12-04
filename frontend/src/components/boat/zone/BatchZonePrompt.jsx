@@ -5,6 +5,7 @@ import { slug } from "@/components/boat/zone/ZoneDialog";
 import { firstBatchWalk, HOW_LINES, isGalley, PLAN_LINES, WalkButton, WalkList, WalkOptIn, WalkSection } from "@/components/boat/zone/BatchWalk";
 import { ZONE_COLOURS } from "@/lib/zoneColours";
 import { isMainZone } from "@/lib/zoneGroups";
+import { GUIDE_BOX } from "@/lib/findGuide";
 
 // No Galley yet: offered anyway, and made with its usual cupboards when picked.
 export const GALLEY = { label: "Galley", colour: "Orange", fresh: true };
@@ -109,6 +110,7 @@ export const BatchZonePrompt = ({ open, zones, counts = {}, onZone, onWholeBoat,
                 );
               })}
             </div>
+            {go && isGalley(pick) && <p className={GUIDE_BOX} data-testid="batch-zone-prompt-go-hint">Click &quot;Batch Magic Scan {pick.label} – {pick.colour}&quot; to continue...</p>}
             <button type="button" className={`btn-solid h-11 justify-center gap-2 text-sm ${go ? "mbp-glow" : ""}`} disabled={!pick} onClick={() => onZone(pick, walk && isGalley(pick))} data-testid="batch-zone-prompt-scan-btn">
               <Sparkles className="h-4 w-4" /> {pick ? `Batch Magic Scan ${pick.label} – ${pick.colour}` : "Pick a zone to scan"}
             </button>
