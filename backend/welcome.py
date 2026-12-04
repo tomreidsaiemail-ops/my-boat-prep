@@ -22,8 +22,6 @@ LINES = """1. I would like to be able to find anything on my boat easily and qui
 I'd like to define the zones of my boat, like cockpit, galley, saloon, forward cabin and so on, and then scan what is in those cupboards, and be able to find them, even offshore and disconnected.
 I can never find my manuals, receipts and last rigging report, ideally I'd like to be able to scan a folder or a box, and place that in a cupboard around my nav station, and be able to find those too.
 I want to be able to search for items like "Bolt" cutters, "Bung", "Raymarine", "autopilot" would be really useful in a stressful situation.
-I would never put my details into an app where I could not get the same details back out, and any changes I made also back out.
-I want to be able to take my own full back up of what I have on board
 2. I would like my crew to be better prepared and safer.
 I want to send them an email or a whatsapp message days before they show up at the dock telling them how to prepare.
 I want to explicitly tell them how important it is to me that they show up on time for the briefing.
@@ -222,6 +220,24 @@ async def welcome_interest_users(key: str = Query(pattern=r"^[a-z0-9_]{1,20}$|^e
         rows.append({"name": u.get("name") or "", "email": u.get("email") or "", "at": when or None, "everything": _all_yes(w.get("answers") or {}, keys)})
     rows.sort(key=lambda r: (r["at"] is None, r["at"] or ""))
     return {"total": len(rows), "users": rows[:100]}
+
+
+DROPPED = {"i would never put my details into an app where i could not get the same details back out, and any changes i made also back out.",
+           "i want to be able to take my own full back up of what i have on board"}
+
+
+async def drop_backup_lines():
+    """Once (here and in production): the two back-up bullets come off the "find anything" Welcome question."""
+    if await db.migrations.find_one({"_id": "welcome_drop_backup_lines_v1"}):
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    q = {"custom": True, "name": {"$regex": rf"^\s*{re.escape(LIST_NAME)}\s*$", "$options": "i"}}
+    doc = await db.list_templates.find_one(q, {"_id": 0, "items": 1})
+    items = (doc or {}).get("items") or []
+    keep = [i for i in items if " ".join(str(i.get("label") or "").lower().split()) not in DROPPED]
+    if len(keep) != len(items):
+        await db.list_templates.update_one(q, {"$set": {"items": keep, "updated_at": now, "updated_by": "system"}})
+    await db.migrations.insert_one({"_id": "welcome_drop_backup_lines_v1", "at": now, "removed": len(items) - len(keep)})
 
 
 async def seed_welcome():

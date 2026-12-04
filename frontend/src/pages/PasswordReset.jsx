@@ -45,9 +45,12 @@ export function ResetPassword() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
+  const mismatch = !!confirm && confirm !== password;
   const submit = async (e) => {
     e.preventDefault();
+    if (password !== confirm) { toast.error("The two passwords don't match. Type the same new password twice."); return; }
     setBusy(true);
     try {
       await api.post("/auth/reset-password", { token: params.get("token") || "", password });
@@ -59,7 +62,9 @@ export function ResetPassword() {
     <Shell title="Choose a new password" testId="reset-password-page">
       <form onSubmit={submit} className="flex flex-col gap-3">
         <PasswordField id="new-password" label="New password (at least 8 characters)" value={password} onChange={setPassword} autoComplete="new-password" />
-        <button type="submit" disabled={busy} className="btn-solid min-h-[52px]" data-testid="reset-submit-btn">{busy && <Loader2 className="h-4 w-4 animate-spin" />}Save new password</button>
+        <PasswordField id="confirm-password" label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        {mismatch && <p role="alert" className="text-sm font-bold text-red-700" data-testid="reset-mismatch">The two passwords don't match yet.</p>}
+        <button type="submit" disabled={busy || mismatch} className="btn-solid min-h-[52px]" data-testid="reset-submit-btn">{busy && <Loader2 className="h-4 w-4 animate-spin" />}Save new password</button>
       </form>
     </Shell>
   );

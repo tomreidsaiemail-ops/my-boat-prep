@@ -799,8 +799,9 @@ async def create_indexes():
     await sync_rows_once()
     from ownership import seed_transfer_list
     await seed_transfer_list()
-    from welcome import seed_welcome
+    from welcome import drop_backup_lines, seed_welcome
     await seed_welcome()
+    await drop_backup_lines()
     from list_order import reorder_trip_planning_once, rename_trip_planning_once, rename_trip_archives_once
     await reorder_trip_planning_once()
     await rename_trip_planning_once()
