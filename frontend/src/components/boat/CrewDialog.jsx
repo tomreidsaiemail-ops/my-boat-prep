@@ -29,6 +29,8 @@ import { RoleBubble } from "@/components/boat/crew/RoleBubble";
 import { CrewFacts, ReadyBadge, readyToSail } from "@/components/boat/crew/CrewFacts";
 import { RoutesCrewHelp } from "@/components/boat/crew/RoutesCrewHelp";
 import { CrewTotals } from "@/components/boat/crew/CrewTotals";
+import { QuickTripsBox } from "@/components/boat/crew/QuickTripsBox";
+import { QUICK_LIST_NAME } from "@/lib/quickTrips";
 import { TripGroup, TripLink, tripGroups } from "@/components/boat/crew/TripGroups";
 import { openList } from "@/lib/trips";
 
@@ -65,7 +67,10 @@ const Row = ({ title, sub, bubbles, rsvp, after, badge, onRemove, onEdit, label,
   </li>
 );
 
-export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "" }) => {
+export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "", quick = null, onQuick, onQuickName }) => {
+  const q = !!quick?.on;
+  const tripName = q && quick.name ? quick.name : trip?.name;
+  const list = q ? QUICK_LIST_NAME : undefined;
   const [info, setInfo] = useState({ crew: [], invites: [], role_options: [], voyage_notes: "" });
   const [loaded, setLoaded] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -146,9 +151,10 @@ export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGr
           <DialogTitle className="font-display text-xl font-extrabold">{name}: crew</DialogTitle>
           <DialogDescription className="text-left text-sm">Crew see this boat on their own phones and can tick items. Only you can change anything else.</DialogDescription>
         </DialogHeader>
-        {trip && (
+        {quick && onQuick && <QuickTripsBox quick={quick} onQuick={onQuick} onName={onQuickName} />}
+        {tripName && (
           <p className="flex flex-wrap items-baseline gap-x-2 rounded-md border-l-4 border-[var(--navy)] bg-[var(--panel)] px-3 py-2" data-testid="crew-trip-name">
-            <span className="field-label">Event or trip name</span> <b className="text-sm">{trip.name}</b>
+            <span className="field-label">Event or trip name</span> <b className="text-sm">{tripName}</b>
           </p>
         )}
         <div className="flex"><RoutesCrewHelp online={online} /></div>
@@ -189,32 +195,33 @@ export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGr
         <CrewTotals crew={info.crew} invites={info.invites} reg={reg} boat={weightBoat} />
         <div className="flex shrink-0 flex-col gap-3" data-testid="crew-list">
           {info.crew.length + info.invites.length === 0 && <p className="rounded-md border-[1.5px] border-[var(--line)] p-3 text-sm text-[var(--muted)]" data-testid="crew-empty">No crew yet.</p>}
-          {(() => { const seen = new Set(); const tid = (base, g) => (seen.has(base) ? `${base}-in-${g.id}` : (seen.add(base), base)); return tripGroups(trips, info.crew, info.invites).map((g, n) => (
-          <TripGroup key={g.id} group={g} n={n} onOpen={onClose}
+          {(() => { const seen = new Set(); const tid = (base, g) => (seen.has(base) ? `${base}-in-${g.id}` : (seen.add(base), base)); const groups = q ? [{ id: "quick", name: quick.name || "Quick Trip", crew: info.crew, invites: info.invites }].filter((g) => g.crew.length + g.invites.length) : tripGroups(trips, info.crew, info.invites);
+          return groups.map((g, n) => (
+          <TripGroup key={g.id} group={g} n={n} onOpen={onClose} plain={q}
             onClear={n === 0 && info.crew.some((m) => Object.values(m.trip_rsvp || {}).some(Boolean)) ? () => run(() => api.delete(`/boats/${boat.boat_id}/rsvp`), "Replies cleared, ready for your next voyage") : null}>
           {g.crew.map((m) => (
-            <Row key={m.user_id} avatar={<CrewAvatar userId={m.user_id} v={m.photo_v} name={m.name} testId={`crew-member-${m.user_id}-photo`} />} title={m.name || m.email} sub={m.email} bubbles={bubblesFor(m, true, `crew-member-${m.user_id}`)} rsvp={m.trip_rsvp?.[g.id] || null} label="Remove from crew" testId={tid(`crew-member-${m.user_id}`, g)}
-              top={<TripLink trip={g} onOpen={(id) => { onClose(); openList(id); }} testId={`crew-member-${m.user_id}-trip-${g.id}`} />}
+            <Row key={m.user_id} avatar={<CrewAvatar userId={m.user_id} v={m.photo_v} name={m.name} testId={`crew-member-${m.user_id}-photo`} />} title={m.name || m.email} sub={m.email} bubbles={bubblesFor(m, true, `crew-member-${m.user_id}`)} rsvp={q ? undefined : m.trip_rsvp?.[g.id] || null} label="Remove from crew" testId={tid(`crew-member-${m.user_id}`, g)}
+              top={q ? null : <TripLink trip={g} onOpen={(id) => { onClose(); openList(id); }} testId={`crew-member-${m.user_id}-trip-${g.id}`} />}
               badge={<>
                 {readyToSail(m, reg[(m.email || "").toLowerCase()], shopRows) && <><ReadyBadge testId={`crew-member-${m.user_id}-ready`} /><br /></>}
                 {regBadge(m.email, `crew-member-${m.user_id}`, !m.agreement?.accepted_at)}
-                <CrewFacts person={m} reg={reg[(m.email || "").toLowerCase()]} joined shopRows={shopRows} quick={!!m.trip_quick?.[g.id]} testId={`crew-member-${m.user_id}`} />
+                <CrewFacts person={m} reg={reg[(m.email || "").toLowerCase()]} joined shopRows={shopRows} quick={!q && !!m.trip_quick?.[g.id]} list={list} testId={`crew-member-${m.user_id}`} />
                 <AgreementBadge agreement={m.agreement} shore={info?.shore_contacts > 0} testId={`crew-member-${m.user_id}-agreement`} />
                 <JoinCrewBadge jc={m.joincrew} testId={tid(`crew-member-${m.user_id}-joincrew`, g)} />
                 <PrepBadge prep={m.prep} testId={`crew-member-${m.user_id}-prep`} />
                 <CrewMemberTools boat={boat} member={m} online={online} sending={sending} onBriefing={sendBriefings} testId={`crew-member-${m.user_id}`} />
-                <SendShoppingButton boat={boat} vessel={name} person={{ name: m.name, email: m.email }} sent={m.shopping_sent} shopRows={shopRows} online={online} onSent={load} testId={`crew-member-${m.user_id}`} />
+                <SendShoppingButton boat={boat} vessel={name} person={{ name: m.name, email: m.email }} sent={m.shopping_sent} shopRows={shopRows} online={online} onSent={load} list={list} testId={`crew-member-${m.user_id}`} />
               </>}
               onEdit={() => setEditing(m)}
               onRemove={() => run(() => api.delete(`/boats/${boat.boat_id}/crew/${m.user_id}`), `${m.name || m.email} removed from the crew`)} />
           ))}
           {g.invites.map((i) => (
-            <Row key={i.invite_id} title={i.name || i.email} sub={i.declined_at ? `${i.email} · Declined the invite` : i.email} bubbles={bubblesFor(i, false, `crew-invite-${i.invite_id}`)} rsvp={i.quick ? "in" : null} label={i.quick ? "Remove Quick Invite" : "Cancel invite"} testId={`crew-invite-${i.invite_id}`}
+            <Row key={i.invite_id} title={i.name || i.email} sub={i.declined_at ? `${i.email} · Declined the invite` : i.email} bubbles={bubblesFor(i, false, `crew-invite-${i.invite_id}`)} rsvp={q ? undefined : i.quick ? "in" : null} label={i.quick ? "Remove Quick Invite" : "Cancel invite"} testId={`crew-invite-${i.invite_id}`}
               after={<button type="button" onClick={() => setPreviewing(i)} className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border-[1.5px] border-[var(--navy)] bg-white px-2 text-[11px] font-extrabold text-[var(--navy)] hover:bg-slate-100 [transition:background-color_.15s]" data-testid={`crew-invite-${i.invite_id}-preview-btn`}><Eye className="h-3 w-3" /> Preview Invite</button>}
-              top={<TripLink trip={g} onOpen={(id) => { onClose(); openList(id); }} testId={`crew-invite-${i.invite_id}-trip`} />}
-              badge={<>{regBadge(i.email, `crew-invite-${i.invite_id}`, i.quick)}<CrewFacts person={i} reg={reg[(i.email || "").toLowerCase()]} joined={false} shopRows={shopRows} quick={i.quick} testId={`crew-invite-${i.invite_id}`} />
+              top={q ? null : <TripLink trip={g} onOpen={(id) => { onClose(); openList(id); }} testId={`crew-invite-${i.invite_id}-trip`} />}
+              badge={<>{regBadge(i.email, `crew-invite-${i.invite_id}`, i.quick)}<CrewFacts person={i} reg={reg[(i.email || "").toLowerCase()]} joined={false} shopRows={shopRows} quick={!q && i.quick} list={list} testId={`crew-invite-${i.invite_id}`} />
                 <PrepBadge prep={i.prep} testId={`crew-invite-${i.invite_id}-prep`} />
-                <SendShoppingButton boat={boat} vessel={name} person={{ name: i.name, email: i.email }} sent={i.shopping_sent} shopRows={shopRows} online={online} onSent={load} testId={`crew-invite-${i.invite_id}`} /></>}
+                <SendShoppingButton boat={boat} vessel={name} person={{ name: i.name, email: i.email }} sent={i.shopping_sent} shopRows={shopRows} online={online} onSent={load} list={list} testId={`crew-invite-${i.invite_id}`} /></>}
               onRemove={() => run(() => api.delete(`/boats/${boat.boat_id}/invites/${i.invite_id}`), i.quick ? "Quick Invite removed" : "Invite cancelled")} />
           ))}
           </TripGroup>)); })()}

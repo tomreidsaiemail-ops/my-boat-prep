@@ -16,6 +16,8 @@ import { roleBriefings, roleGroups } from "@/lib/crewRoles";
 import { routeNotes } from "@/lib/routeNotes";
 import { DEFAULT_TRIP, tripBoat, tripsWithPlans } from "@/lib/trips";
 import { tripShopRows } from "@/lib/mpa";
+import { shopGroups } from "@/lib/shoppers";
+import { QUICK_LIST_ID, quickShopRows } from "@/lib/quickTrips";
 
 export const nameOf = (b) => b.vessel?.trim() || "New boat (add a name)";
 const BTN = "flex h-12 w-12 shrink-0 items-center justify-center rounded-md border-2 border-[var(--navy)] bg-white text-[var(--navy)] hover:bg-[var(--navy)] hover:text-white active:scale-95 [transition:background-color_.15s,color_.15s,transform_.1s]";
@@ -32,7 +34,7 @@ const BoatOption = ({ b }) => (
   </span>
 );
 
-export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInviteUpgrade, onSaveBriefing, knownRole, onAddAreas, onShoreEmail, onSingleHand }) => {
+export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInviteUpgrade, onSaveBriefing, knownRole, onAddAreas, onShoreEmail, onSingleHand, onQuick, onQuickName }) => {
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState("");
@@ -144,9 +146,10 @@ export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInvit
         const tid = [crewTrip, b.underway?.trip_id, b.route_trip, DEFAULT_TRIP].find((id) => id && trips.some((t) => t.id === id)) || "";
         const tw = tid ? tripBoat(b, tid).weather || {} : {};
         const trip = tid ? { name: String(tw.event_name || "").trim() || trips.find((t) => t.id === tid).name, single: !!tw.single_hand } : null;
+        const quick = { on: !!b.quick_prov, name: String(b.quick_trip_name || "").trim(), hasList: (state?.registry || []).some((l) => l.id === QUICK_LIST_ID), tripAssigned: shopGroups(tripShopRows(state)).filter((g) => g.shopper).length };
         return (
-        <CrewDialog open={crewOpen} boat={cur} details={state?.boat} name={currentName} areas={state?.areas || []} onWalkSkip={(skip) => boats.patch(cur.key, { walk_skip: skip })} onMaps={(maps) => boats.patch(cur.key, { zone_maps: maps })} onAddAreas={onAddAreas} onCharterChange={() => boats.refresh()} plan={routeNotes(state.boat)} trips={trips} roleGroups={roleGroups(state)} briefings={roleBriefings(state)} shopRows={tripShopRows(state)} weightBoat={state?.boat} shoreEmail={state?.boat?.shore_email || ""} shoreName={state?.boat?.shore_name || ""} onShoreEmail={onShoreEmail} onSaveBriefing={onSaveBriefing} knownRole={knownRole} startInvite={startInvite} online={online} premium={premium} onUpgrade={onInviteUpgrade}
-          trip={trip} onSingleHand={onSingleHand && tid ? (v) => onSingleHand(tid, v) : undefined}
+        <CrewDialog open={crewOpen} boat={cur} details={state?.boat} name={currentName} areas={state?.areas || []} onWalkSkip={(skip) => boats.patch(cur.key, { walk_skip: skip })} onMaps={(maps) => boats.patch(cur.key, { zone_maps: maps })} onAddAreas={onAddAreas} onCharterChange={() => boats.refresh()} plan={routeNotes(state.boat)} trips={trips} roleGroups={roleGroups(state)} briefings={roleBriefings(state)} shopRows={quick.on ? quickShopRows(state?.data?.[QUICK_LIST_ID]) : tripShopRows(state)} weightBoat={state?.boat} shoreEmail={state?.boat?.shore_email || ""} shoreName={state?.boat?.shore_name || ""} onShoreEmail={onShoreEmail} onSaveBriefing={onSaveBriefing} knownRole={knownRole} startInvite={startInvite} online={online} premium={premium} onUpgrade={onInviteUpgrade}
+          trip={trip} quick={onQuick ? quick : null} onQuick={onQuick} onQuickName={onQuickName} onSingleHand={onSingleHand && tid ? (v) => onSingleHand(tid, v) : undefined}
           onClose={() => { setCrewOpen(false); setStartInvite(false); setCrewTrip(""); }} />
         );
       })()}

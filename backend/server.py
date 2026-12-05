@@ -138,6 +138,8 @@ class BoatDetails(BaseModel):
     shore_phone: str = Field(default="", max_length=30)
     no_shore: bool = False
     no_mmsi: bool = False
+    quick_prov: bool = False  # Quick Trips and Provisioning: crew shop from the Quick Provisions List
+    quick_trip_name: str = Field(default="", max_length=80)
     shore_enabled: bool = False
     boat_type: str = ""
     pob: int = Field(default=1)

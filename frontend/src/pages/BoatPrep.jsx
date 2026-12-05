@@ -137,10 +137,12 @@ import { MagicPanel } from "@/components/boat/MagicPanel";
 import { MagicDoctorIcon } from "@/components/boat/MagicDoctorIcon";
 import { NavigatorAsk } from "@/components/boat/NavigatorAsk";
 import { MPA_KIND, MPA_NAME, OLD_MPA_NAME, isMealHead, mealPlanLists, planListIds, tripShopList } from "@/lib/mpa";
-import { CheckCircle2, Navigation2, ClipboardCheck, Fish, Flag, Home, Route, ShoppingBasket, ShoppingCart, Sparkles, Trash2, User, UtensilsCrossed } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Navigation2, ClipboardCheck, Fish, Flag, Home, Route, ShoppingBasket, ShoppingCart, Sparkles, Trash2, User, UtensilsCrossed } from "lucide-react";
 import { HopBubble } from "@/components/boat/navigator/HopBubble";
 import { RouteBubble, firstLeg } from "@/components/boat/navigator/PlannedRouteView";
 import { AisleShoppersDialog } from "@/components/boat/AisleShoppersDialog";
+import { QuickShoppersDialog } from "@/components/boat/QuickShoppersDialog";
+import { QUICK_LIST_ID, QUICK_LIST_NAME, copyProvisions, quickShopRows } from "@/lib/quickTrips";
 import { TripMealBubbles } from "@/components/boat/meals/TripMealBubbles";
 import { TripMealPlanDialog } from "@/components/boat/meals/TripMealPlanDialog";
 import { MealPlanExtras } from "@/components/boat/meals/MealPlanExtras";
@@ -433,6 +435,10 @@ export default function BoatPrep({ boatId, boats }) {
   const tripShop = tripShopList(registry);
   const shopRows = tripShop ? state.data[tripShop.id] || [] : [];
   const provWho = provShoppers(shopRows);
+  // Quick Trips and Provisioning: crew shop from the Quick Provisions List instead of the Trip Shopping List.
+  const quick = !!boat.quick_prov;
+  const quickItems = state.data[QUICK_LIST_ID] || [];
+  const quickRows = quick ? quickShopRows(quickItems) : [];
   const tripPlan = mealLists.find((l) => l.id === boat.trip_meal_plan) || null;
   const saveMpa = (rows) => {
     const now = Date.now();
@@ -536,8 +542,9 @@ export default function BoatPrep({ boatId, boats }) {
   useEffect(() => {
     const f = (e) => {
       if (!crew || e.detail.owner_id !== boats.current.owner_id || e.detail.boat_id !== boats.current.boat_id) return;
-      if (shoppingFor(shopRows, myShopName).length && tripShop) {
-        pickList(tripShop.id);
+      const shopList = quick ? registry.some((l) => l.id === QUICK_LIST_ID) && QUICK_LIST_ID : tripShop?.id;
+      if (shoppingFor(quick ? quickRows : shopRows, myShopName).length && shopList) {
+        pickList(shopList);
         setShopBar(true);
         setTimeout(() => setShopBar(false), 2000);
       } else pickList(INVENTORY_LIST.id);
@@ -831,7 +838,7 @@ export default function BoatPrep({ boatId, boats }) {
     toast.success(ids.length === 1 ? `${resetOptions(state, templates).find((o) => o.id === ids[0])?.name} reset` : `${ids.length} lists reset`);
   };
   // Trip Planning and the three dock / destination checklists are part of every trip, so they can't be deleted.
-  const keepList = NO_DELETE.includes(active.id);
+  const keepList = NO_DELETE.includes(active.id) || (quick && active.id === QUICK_LIST_ID);
   const askDeleteList = () => {
     if (!guard()) return;
     if (keepList) { toast.info(`${active.name} is part of every trip, so it can't be deleted`); return; }
@@ -1081,6 +1088,21 @@ export default function BoatPrep({ boatId, boats }) {
     loadShoppers();
     setDialog({ type: "shoppers" });
   };
+  const openQuickShoppers = () => { loadShoppers(); setDialog({ type: "quickShoppers" }); };
+  useEffect(() => { window.addEventListener("mbp:quick-shoppers", openQuickShoppers); return () => window.removeEventListener("mbp:quick-shoppers", openQuickShoppers); }); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ticking Quick Trips and Provisioning: copy Provisions (unless kept), and clear the Trip Shopping List shoppers.
+  const setQuickTrips = (on, { name = "", fresh = true } = {}) => mutate((s) => {
+    if (!on) return { ...s, boat: { ...s.boat, quick_prov: false } };
+    const has = s.registry.some((l) => l.id === QUICK_LIST_ID);
+    const shop = tripShopList(s.registry);
+    return {
+      ...s,
+      boat: { ...s.boat, quick_prov: true, quick_trip_name: name },
+      registry: has ? s.registry : [...s.registry, { id: QUICK_LIST_ID, name: QUICK_LIST_NAME, isSystem: false }],
+      data: { ...s.data, ...(fresh || !has ? { [QUICK_LIST_ID]: copyProvisions(s.data.provisions || []) } : {}),
+        ...(shop ? { [shop.id]: (s.data[shop.id] || []).map(({ shopper: _s, ...r }) => r) } : {}) }, // eslint-disable-line no-unused-vars
+    };
+  });
   const openBartender = () => needPro("Magic Bartender") && guard() && setDialog({ type: "bartender" });
   useEffect(() => {
     if (!online) return;
@@ -1539,6 +1561,11 @@ export default function BoatPrep({ boatId, boats }) {
       )}
       {!areaFilter && (
         <div className="flex flex-wrap items-center justify-end gap-2" data-testid="list-top-tools">
+          {!crew && quick && active.id === QUICK_LIST_ID && (
+            <button type="button" className="btn-ghost h-10 gap-1.5 px-3 text-sm" onClick={openQuickShoppers} data-testid="quick-assign-shoppers-btn">
+              <ShoppingBasket className="h-4 w-4 shrink-0" /> Quick Assign Shoppers
+            </button>
+          )}
           {canEditList && active.id === "provisions" && (
             <button type="button" className="btn-ghost h-10 gap-1.5 px-3 text-sm" onClick={openShoppers} data-testid="assign-shoppers-btn">
               <ShoppingBasket className="h-4 w-4 shrink-0" /> Assign shoppers
@@ -1570,7 +1597,7 @@ export default function BoatPrep({ boatId, boats }) {
       <Checklist items={logOn ? logFolders.visible : active.id === "provisions" ? withProvShoppers(shown, provWho) : shown} depthOf={logOn ? logFolders.depthOf : undefined} folderRow={logOn ? logFolders.folderRow : undefined} labelFor={labelFor} logPhotoUrl={active.id === "shipsLog" ? weatherUrl(boats.current.boat_id, crew ? boats.current.owner_id : null) : undefined} emergency={EMERGENCY[active.id]} tickOnly={!canEditList} photos={ITEM_PHOTO_LISTS.includes(active.id) ? itemPhotos : null} areaOf={premium ? areaName : undefined} picks={CREW_ROLES.test(active.name.trim())}
         onToggle={tapItem} onTickAll={crew || active.id === "shipsLog" || EMERGENCY[active.id] || /crew roles/i.test(active.name) ? undefined : tickAll} onDelete={askRemove} onEdit={(item) => { if (guard()) { setEditArea(item.area && areaName(item) ? item.area : ""); setEditMeal(null); setEditCook(null); if (isMealHead(items, item.id)) loadCooks(); setEditBriefing(fillDetails(item.briefing || "", boat)); setEditEventAt(active.id === "shipsLog" && loggedAt(item) ? toLocalInput(eventAt(item)) : ""); setDialog({ type: "edit", item }); } }} onDeleteList={keepList ? undefined : askDeleteList}
         ordering={ordering && !areaFilter && !listQ && active.id !== "shipsLog"} outline={!areaFilter && !listQ} onFlag={flag} onMove={move} onPlace={place} onPlacePath={placePath} onIndent={indent} folded={folded} onFold={setFold}
-        mine={active.id === "provisions" && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === tripShop?.id && myShopName ? (i) => myAisleIds.has(i.id) : undefined}
+        mine={active.id === QUICK_LIST_ID && quick && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === "provisions" && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === tripShop?.id && myShopName ? (i) => myAisleIds.has(i.id) : undefined}
         onMealPick={mealPlanOn() ? pickMeal : undefined}
         clamp={active.id === "shipsLog" ? { open: logOpen, toggle: (id) => setLogOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])) } : null} logTime={active.id === "shipsLog" ? logWhen : undefined} />)}
       {!crew && ordering && areaFilter && <p className="text-sm font-semibold text-[var(--muted)]" data-testid="ordering-filter-note">Clear the area filter to reorder items.</p>}
@@ -1603,7 +1630,8 @@ export default function BoatPrep({ boatId, boats }) {
       <AshorePrompt boat={boats.current} tracking={shoreTrack.tracking} stopAt={shoreTrack.stopAt} online={online} />
       <BoatSwitcher boats={boats} state={state} premium={premium} online={online} onUpgrade={() => askUpgrade("More than one boat")} onInviteUpgrade={() => askUpgrade("Crew sharing")}
         onSaveBriefing={crew ? undefined : saveRoleBriefing} knownRole={(r) => hasRole(state, r)} onAddAreas={addAreasNamed} onShoreEmail={crew ? undefined : (v) => updateBoat("shore_email", v)}
-        onSingleHand={crew ? undefined : (id, v) => tripWeather(id)({ single_hand: v })} />
+        onSingleHand={crew ? undefined : (id, v) => tripWeather(id)({ single_hand: v })}
+        onQuick={crew ? undefined : setQuickTrips} onQuickName={(v) => updateBoat("quick_trip_name", v)} />
       <CharterBanner entry={boats.current} online={online} onTerms={() => setCharterTerms((n) => n + 1)} onEnded={() => boats.refresh()} />
       {boats.current.charter && !boats.current.charter.returned_at && <CharterTermsDialog key={boats.current.key} boat={boats.current} areas={areas} online={online} forceOpen={charterTerms} />}
       {crew ? <><CrewBanner boat={boat} owner={boats.current.owner_name} /><CrewAgreement boat={boats.current} vessel={boat.vessel || "this boat"} areas={areas} online={online} />
@@ -1687,6 +1715,12 @@ export default function BoatPrep({ boatId, boats }) {
         </button>
       )}
       {hopRow || fishHop}
+      {!crew && quick && active.id === "provisions" && (
+        <button type="button" className="inline-flex items-center gap-1.5 self-start rounded-full border-[1.5px] border-[var(--red)] bg-red-50 px-3 py-1.5 text-sm font-extrabold text-[var(--red)] underline underline-offset-2"
+          onClick={() => window.dispatchEvent(new CustomEvent("mbp:open-crew"))} data-testid="quick-trips-active-link">
+          <AlertTriangle className="h-4 w-4 shrink-0" /> Quick Trips and Provisioning Active
+        </button>
+      )}
       {/* The next step, always right under the bubbles. */}
       {!crew && active.id === "leavingDock" && (departLive ? leaveStep && <NextStep label={leaveStep.label} onClick={leaveStep.onClick} testId="route-plan-next-step" />
         : ended ? archiveStep : <NextHint testId="leaving-next-hint">Next step: perform Leaving Dock checks, then click DEPART</NextHint>)}
@@ -1843,6 +1877,16 @@ export default function BoatPrep({ boatId, boats }) {
       <MpaDialog open={dialog?.type === "mpa"} activeId={active.id} pick={dialog?.pick} lists={mealLists} boat={boat} areas={areas} provisions={provisionNames} online={online} trips={dialog?.type === "mpa" ? tripWindows(state.registry, boat) : []} onClose={() => setDialog(null)} onCreate={saveMpa}
         params={crew ? { boat_id: boats.current.boat_id, owner: boats.current.owner_id } : undefined} />
       <CreateListOptions open={dialog?.type === "createOptions"} listName={active.id === FAQ_ID || NO_CLONE[active.id] ? "" : active.name} galleyOnly={crew} onPick={pickCreate} onClose={() => setDialog(null)} />
+      <QuickShoppersDialog open={dialog?.type === "quickShoppers"} items={quickItems} people={cooks} onClose={() => setDialog(null)}
+        onApply={(ids, who, what) => {
+          mutate((s) => ({ ...s, data: { ...s.data, [QUICK_LIST_ID]: (s.data[QUICK_LIST_ID] || []).map((i) => {
+            if (!ids.includes(i.id)) return i;
+            const { shopper: _s, ...rest } = i; // eslint-disable-line no-unused-vars
+            return who ? { ...rest, shopper: who } : rest;
+          }) } }));
+          toast.success(who ? `${who} is shopping for ${what}` : "Shopper cleared");
+          setDialog(null);
+        }} />
       <AisleShoppersDialog open={dialog?.type === "shoppers" && !!tripShop} rows={shopRows} people={cooks} onClose={() => setDialog(null)}
         onApply={(ids, who, names) => {
           mutate((s) => ({ ...s, data: { ...s.data, [tripShop.id]: (s.data[tripShop.id] || []).map((i) => {

@@ -19,17 +19,17 @@ const registered = (r) => {
   return "Not registered yet";
 };
 
-const bringing = (sent, items, aisles = []) => {
-  if (!items.length) return sent ? "Nothing to buy now" : "Nothing to buy from the Trip Shopping List";
+const bringing = (sent, items, aisles = [], list = "Trip Shopping List") => {
+  if (!items.length) return sent ? "Nothing to buy now" : `Nothing to buy from the ${list}`;
   const what = `Buying ${items.length} ${items.length === 1 ? "item" : "items"}${aisles.length ? ` from ${aisles.join(", ")}` : ""}`;
   if (!sent) return `${what} · not sent to them yet`;
   return `${what} · list sent ${timeAgo(sent.at)}${sent.count !== items.length ? " (changed since, send it again)" : ""}`;
 };
 
 // Where a crew member is with their shopping: what they're buying and whether they've been sent it.
-export const ShoppingStatus = ({ sent, items, aisles, testId }) => {
+export const ShoppingStatus = ({ sent, items, aisles, testId, list }) => {
   const told = items.length && sent && sent.count === items.length;
-  return <Line Icon={ShoppingBasket} tone={!items.length ? "text-[var(--muted)]" : told ? "text-emerald-800" : "text-amber-800"} testId={`${testId}-provisions`}>{bringing(sent, items, aisles)}</Line>;
+  return <Line Icon={ShoppingBasket} tone={!items.length ? "text-[var(--muted)]" : told ? "text-emerald-800" : "text-amber-800"} testId={`${testId}-provisions`}>{bringing(sent, items, aisles, list)}</Line>;
 };
 
 // Ready to sail: joined, registered, agreement accepted, every role briefing read, and told what to buy (or nothing to buy).
@@ -46,7 +46,7 @@ export const ReadyBadge = ({ testId }) => (
 );
 
 // What the skipper checks before sailing: invite age, registration time, agreement (crew); shopping shows here only when there's none (else in its grey group).
-export const CrewFacts = ({ person, reg, joined, shopRows, quick, testId }) => {
+export const CrewFacts = ({ person, reg, joined, shopRows, quick, testId, list }) => {
   const items = shoppingFor(shopRows, person.name);
   return (
     <>
@@ -54,7 +54,7 @@ export const CrewFacts = ({ person, reg, joined, shopRows, quick, testId }) => {
       {quick && <Line Icon={CircleCheck} tone="text-emerald-800" testId={`${testId}-quick-in`}>Yes, they&apos;re in ({QUICK})</Line>}
       <Line Icon={ClipboardCheck} tone={reg?.registered_at ? "text-emerald-800" : "text-amber-800"} testId={`${testId}-registered`}>{registered(reg)}</Line>
       {!joined && <Line Icon={FileWarning} tone="text-amber-800" testId={`${testId}-agreement`}>Boat agreement: signs it after joining</Line>}
-      {!items.length && <ShoppingStatus sent={person.shopping_sent} items={items} testId={testId} />}
+      {!items.length && <ShoppingStatus sent={person.shopping_sent} items={items} testId={testId} list={list} />}
     </>
   );
 };

@@ -22,13 +22,15 @@ export const TripLink = ({ trip, onOpen, testId }) => (
 
 const SHADES = ["border-sky-300 bg-sky-50", "border-amber-300 bg-amber-50"];
 
-export const TripGroup = ({ group, n, onOpen, onClear, children }) => (
+// plain: a Quick Trip, its name as plain text with no Trip Planning link or replies.
+export const TripGroup = ({ group, n, onOpen, onClear, plain = false, children }) => (
   <section className={`flex flex-col gap-2 rounded-md border-2 p-2 ${SHADES[n % 2]}`} data-testid={`crew-trip-group-${group.id}`}>
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1">
-      <TripLink trip={group} onOpen={(id) => { onOpen?.(); openList(id); }} testId={`crew-trip-link-${group.id}`} />
+      {plain ? <span className="min-w-0 truncate text-xs font-extrabold text-[var(--navy)]" data-testid={`crew-trip-name-${group.id}`}>{group.name}</span>
+        : <TripLink trip={group} onOpen={(id) => { onOpen?.(); openList(id); }} testId={`crew-trip-link-${group.id}`} />}
       <span className="shrink-0 text-xs font-bold text-[var(--muted)]">{group.crew.length} joined · {group.invites.length} invited</span>
     </div>
-    <RsvpSummary crew={group.crew.map((m) => ({ ...m, rsvp: m.trip_rsvp?.[group.id] || null }))} onClear={onClear} title={`${group.name} replies`} testId={`rsvp-summary-${group.id}`} />
+    {!plain && <RsvpSummary crew={group.crew.map((m) => ({ ...m, rsvp: m.trip_rsvp?.[group.id] || null }))} onClear={onClear} title={`${group.name} replies`} testId={`rsvp-summary-${group.id}`} />}
     <ul className="divide-y divide-[var(--line)] overflow-hidden rounded-md border-[1.5px] border-[var(--line)] bg-white">{children}</ul>
   </section>
 );
