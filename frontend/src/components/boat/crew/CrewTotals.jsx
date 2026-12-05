@@ -1,4 +1,5 @@
-import { Scale, Users } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Scale, Users } from "lucide-react";
 import { CREW_DEFAULT, fmtKg } from "@/lib/weights";
 
 const LB = 0.453592;
@@ -17,11 +18,17 @@ export const CrewTotals = ({ crew, invites, reg, boat = {} }) => {
   const total = known.reduce((s, w) => s + w, 0) + est * avgKg;
   const spread = known.length * REG_SPREAD + est * EST_SPREAD;
   const people = weights.length + 1;
+  const [expanded, setExpanded] = useState(false);
   return (
     <div className="flex flex-col gap-1.5 rounded-md border-[1.5px] border-[var(--navy)] bg-sky-50 p-3" data-testid="crew-totals">
-      <p className="flex items-center gap-2 text-sm font-extrabold text-[var(--navy)]" data-testid="crew-totals-count">
-        <Users className="h-4 w-4 shrink-0" /> {people} on board: you, {crew.length} joined, {open.length} invited
-      </p>
+      <button type="button" onClick={() => setExpanded((o) => !o)} aria-expanded={expanded} className="flex items-center gap-2 text-left text-sm font-extrabold text-[var(--navy)]" data-testid="crew-totals-toggle">
+        <Users className="h-4 w-4 shrink-0" />
+        {expanded
+          ? <span data-testid="crew-totals-count">{people} on board: you, {crew.length} joined, {open.length} invited</span>
+          : <span data-testid="crew-totals-summary">{people} POB, est. weight {fmtKg(total, unit)}</span>}
+        <ChevronDown className={`ml-auto h-4 w-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
+      </button>
+      {expanded && <>
       <p className="flex items-center gap-2 text-sm font-extrabold text-[var(--navy)]" data-testid="crew-totals-weight">
         <Scale className="h-4 w-4 shrink-0" /> Total crew weight about {fmtKg(total, unit)}
       </p>
@@ -30,6 +37,7 @@ export const CrewTotals = ({ crew, invites, reg, boat = {} }) => {
         {est} ({est === 1 ? "you" : "including you"}) {est === 1 ? "uses" : "use"} the {Number(boat.crew_weight) ? "" : "typical "}{avg} {unit}, and a real person can be {fmtKg(EST_SPREAD, unit)} either side.
         So the total could be out by about {fmtKg(spread, unit)}.
       </p>
+      </>}
     </div>
   );
 };
