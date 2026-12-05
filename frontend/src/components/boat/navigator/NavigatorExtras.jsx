@@ -4,6 +4,7 @@ import { AlertTriangle, BellRing, ChevronRight } from "lucide-react";
 import { ArriveType } from "@/components/boat/navigator/ArriveType";
 import { useAuth } from "@/context/AuthContext";
 import { TideNote } from "@/components/boat/navigator/TideNote";
+import { FLASH, flashLegs, legKey, moved, shift, shiftLeg } from "@/lib/legShift";
 
 // Paragraphs come from the private admin list "Admin - Help Panel - MMN Routing Guidance" (cached for offline use).
 const GUIDANCE = "admin - help panel - mmn routing guidance";
@@ -47,7 +48,7 @@ export const SetNow = ({ id, base = 0, step = 60, onSet, label, className, testI
   return <button type="button" onClick={tap} className={className} data-testid={testId || `${id}-set-now-btn`}>{label(mins)}</button>;
 };
 const hrLabel = (m) => (m ? `set now + ${m / 60}hr` : "set now");
-export const When = ({ id, label, value, onChange, warn, onLeave, action = null, nowHours = null }) => {
+export const When = ({ id, label, value, onChange, warn, onLeave, action = null, nowHours = null, flash = 0 }) => {
   const [date, time] = [(value || "").slice(0, 10), (value || "").slice(11, 16)];
   const join = (d, t) => onChange(d ? (t ? `${d}T${t}` : d) : "");
   // A "set now" tap lights the date and time it filled yellow for 2 seconds.
@@ -55,7 +56,15 @@ export const When = ({ id, label, value, onChange, warn, onLeave, action = null,
   const glowTimer = useRef(null);
   useEffect(() => () => clearTimeout(glowTimer.current), []);
   const setNow = (v) => { onChange(v); setGlow(true); clearTimeout(glowTimer.current); glowTimer.current = setTimeout(() => setGlow(false), 2000); };
-  const box = `field-input w-full !text-sm ${warn ? "!border-[var(--red)] bg-red-50" : ""} ${glow ? "mbp-glow" : ""}`;
+  // flash: changes each time another date moved this one (e.g. Departure moved its Estimated Finish), lighting it orange for 5 seconds.
+  const [orange, setOrange] = useState(false);
+  useEffect(() => {
+    if (!flash) return undefined;
+    setOrange(true);
+    const t = setTimeout(() => setOrange(false), 5000);
+    return () => clearTimeout(t);
+  }, [flash]);
+  const box = `field-input w-full !text-sm ${warn ? "!border-[var(--red)] bg-red-50" : ""} ${glow ? "mbp-glow" : orange ? FLASH : ""}`;
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid={`${id}-field`}>
       <div className="flex items-center gap-2">
@@ -67,7 +76,7 @@ export const When = ({ id, label, value, onChange, warn, onLeave, action = null,
         </span>
       </div>
       <div className="grid grid-cols-[3fr_2fr] gap-2">
-        <input id={id} type="date" value={date} onChange={(e) => join(e.target.value, time)} onBlur={onLeave} aria-invalid={!!warn} aria-label={`${label}: date`} className={box} data-glow={glow || undefined} data-testid={`${id}-input`} />
+        <input id={id} type="date" value={date} onChange={(e) => join(e.target.value, time)} onBlur={onLeave} aria-invalid={!!warn} aria-label={`${label}: date`} className={box} data-glow={glow || undefined} data-flash={orange || undefined} data-testid={`${id}-input`} />
         <input type="time" value={time} disabled={!date} onChange={(e) => join(date, e.target.value)} aria-label={`${label}: time`} className={`${box} disabled:opacity-50`} data-testid={`${id}-time-input`} />
       </div>
     </div>
@@ -89,7 +98,18 @@ export const TripTiming = ({ weather = {}, onChange, interim, note = null, start
   const racing = !!user?.show_post_departure;
   const warn = racing ? timingAnomaly(weather) : "";
   // Start follows Departure until the skipper sets a different Start.
-  const depart = (v) => onChange({ depart_at: v, ...(!weather.event_at || weather.event_at === weather.depart_at ? { event_at: v } : {}) });
+  // Moving Departure moves its Estimated Finish the same; a new day also moves every later leg by those days (all lit orange for 5 seconds).
+  const [finishFlash, setFinishFlash] = useState(0);
+  const depart = (v) => {
+    const by = moved(weather.depart_at, v);
+    const finish = shift(weather.finish_at, by);
+    const legs = weather.legs || [];
+    const later = by?.days && legs.length ? legs.map((l) => shiftLeg(l, by.days)) : null;
+    onChange({ depart_at: v, ...(!weather.event_at || weather.event_at === weather.depart_at ? { event_at: v } : {}),
+      ...(finish !== weather.finish_at ? { finish_at: finish } : {}), ...(later ? { legs: later } : {}) });
+    if (finish !== weather.finish_at) setFinishFlash(Date.now());
+    if (later) flashLegs(later.map(legKey));
+  };
   // An empty Estimated Finish takes the Departure date, once the date box is left (not on each keystroke).
   const fillFinish = () => { if (!weather.finish_at && day(weather.depart_at)) onChange({ finish_at: day(weather.depart_at) }); };
   // Crew agree to the meet up explicitly once the skipper changes it from the default; the skipper can untick that.
@@ -122,7 +142,7 @@ export const TripTiming = ({ weather = {}, onChange, interim, note = null, start
         <span><b className="text-[var(--navy)]">Start date and time (optional)</b><span className="block text-xs text-[var(--muted)]">Same as DEPARTURE DATE AND TIME. Only for racing, tap to set a different Start.</span></span>
       </button>}
     {warn && <p role="alert" className="-mt-1 rounded-md bg-red-50 px-3 py-2 text-sm font-bold text-[var(--red)]" data-testid="trip-timing-anomaly">{warn}</p>}
-    <When id="navigator-finish-at" label="Estimated Finish date and time" value={weather.finish_at} onChange={(v) => onChange({ finish_at: v })} warn={!interim && noFinish} nowHours={2}
+    <When id="navigator-finish-at" label="Estimated Finish date and time" value={weather.finish_at} onChange={(v) => onChange({ finish_at: v })} warn={!interim && noFinish} nowHours={2} flash={finishFlash}
       action={!actualOpen && (
         <button type="button" onClick={() => onChange({ actual_open: true, actual_finish_at: weather.finish_at || "" })}
           className="ml-1 inline-flex h-7 shrink-0 items-center rounded-full border-[1.5px] border-[var(--navy)] bg-white px-3 text-[11px] font-bold normal-case tracking-normal text-[var(--navy)] hover:bg-slate-50" data-testid="navigator-actual-btn">Actual</button>

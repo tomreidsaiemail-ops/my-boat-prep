@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Moon, Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dmyt } from "@/lib/allDone";
 import { When } from "@/components/boat/navigator/NavigatorExtras";
@@ -9,6 +9,7 @@ import { TripConfirm } from "@/components/boat/navigator/TripConfirm";
 import { firstLeg } from "@/components/boat/navigator/PlannedRouteView";
 import { AddLegPosition } from "@/components/boat/navigator/AddLegPosition";
 import { TideNote } from "@/components/boat/navigator/TideNote";
+import { LEGS_FLASH, legKey, moved, shift, shiftLeg } from "@/lib/legShift";
 
 const Field = ({ id, label, value, onChange, placeholder }) => (
   <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -37,10 +38,23 @@ const problem = (l, end) => {
 };
 
 // end: the trip's last leg, so it can't end in a transit.
-const LegForm = ({ leg, n, end, onSave, onDelete, onDirty }) => {
+// Moving Departure moves this leg's Estimated Finish the same (lit orange 5 seconds); a new day also moves the later legs on Save.
+// Stay Extra Night: Departure and Estimated Finish a day later (and the later legs on Save).
+const LegForm = ({ leg, n, end, later = 0, onSave, onDelete, onDirty }) => {
   const [l, setL] = useState(leg);
   const [error, setError] = useState("");
+  const [flash, setFlash] = useState({ depart: 0, finish: 0 });
   const set = (patch) => { const next = { ...l, ...patch }; setL(next); onDirty(JSON.stringify(next) !== JSON.stringify(leg)); setError(""); };
+  const depart = (v) => {
+    const finish = shift(l.finish_at, moved(l.depart_at, v));
+    set({ depart_at: v, ...(finish !== l.finish_at ? { finish_at: finish } : {}) });
+    if (finish !== l.finish_at) setFlash((f) => ({ ...f, finish: Date.now() }));
+  };
+  const extraNight = () => {
+    set({ depart_at: shift(l.depart_at, { days: 1, mins: 0 }), finish_at: shift(l.finish_at, { days: 1, mins: 0 }) });
+    setFlash({ depart: Date.now(), finish: Date.now() });
+  };
+  const days = moved(leg.depart_at, l.depart_at)?.days || 0;
   const save = () => { const why = problem(l, end); setError(why); if (!why) onSave({ ...l, route_start: l.route_start.trim(), route_dest: l.route_dest.trim() }); };
   return (
     <div className="flex flex-col gap-3">
@@ -48,10 +62,15 @@ const LegForm = ({ leg, n, end, onSave, onDelete, onDirty }) => {
         <Field id="leg-start" label="START" value={l.route_start} onChange={(v) => set({ route_start: v })} placeholder="e.g. Picton" />
         <Field id="leg-dest" label="DESTINATION" value={l.route_dest} onChange={(v) => set({ route_dest: v, dest_pos: null, path: null })} placeholder="e.g. Ship Cove" />
       </div>
-      <When id="leg-depart-at" label="Departure date and time" value={l.depart_at} onChange={(v) => set({ depart_at: v })} />
+      <When id="leg-depart-at" label="Departure date and time" value={l.depart_at} onChange={depart} flash={flash.depart} />
       <TideNote place={l.route_start} date={(l.depart_at || "").slice(0, 10)} testId="leg-depart-tides" />
-      <NowButton label="Set Now - 15 Minutes" testId="leg-depart-now-btn" onClick={() => { set({ depart_at: nowPlus(-15) }); focusTime("leg-depart-at"); }} />
-      <When id="leg-finish-at" label="Estimated Finish date and time" value={l.finish_at} onChange={(v) => set({ finish_at: v })} warn={error.includes("Finish") ? error : ""} />
+      <div className="-mt-1 flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn-ghost h-9 min-h-0 gap-1.5 px-3 text-xs" disabled={(l.depart_at || "").length < 10} onClick={extraNight} data-testid="leg-extra-night-btn"><Moon className="h-4 w-4" /> Stay Extra Night</button>
+        <button type="button" className="btn-ghost h-9 min-h-0 px-3 text-xs" onClick={() => { depart(nowPlus(-15)); focusTime("leg-depart-at"); }} data-testid="leg-depart-now-btn">Set Now - 15 Minutes</button>
+      </div>
+      {days !== 0 && later > 0 && <p className="-mt-1 rounded-md bg-orange-100 px-3 py-1.5 text-xs font-bold text-orange-900" data-testid="leg-later-note">
+        The {later === 1 ? "later leg moves" : `${later} later legs move`} {Math.abs(days)} {Math.abs(days) === 1 ? "day" : "days"} {days > 0 ? "later" : "earlier"} too when you save.</p>}
+      <When id="leg-finish-at" label="Estimated Finish date and time" value={l.finish_at} onChange={(v) => set({ finish_at: v })} warn={error.includes("Finish") ? error : ""} flash={flash.finish} />
       <TideNote place={l.route_dest} pos={l.dest_pos} date={(l.finish_at || "").slice(0, 10)} testId="leg-finish-tides" noWarning />
       <NowButton label="Set Now + 2 hours" testId="leg-finish-now-btn" onClick={() => { set({ finish_at: nowPlus(120) }); focusTime("leg-finish-at"); }} />
       <ArriveType id="leg-arrive-type" value={l.arrive_type} onChange={(v) => set({ arrive_type: v })} warn={error.includes("Type")} end={end} />
@@ -74,8 +93,8 @@ const TransitHint = ({ leg, next }) => (
   </li>
 );
 
-const LegRow = ({ leg, n, end, onEdit, onType }) => (
-  <li className="flex items-center gap-2 rounded-md border-l-4 border-[var(--navy)] bg-[var(--panel)] py-2 pl-3 pr-1 text-sm" data-testid={`planned-leg-${n}`}>
+const LegRow = ({ leg, n, end, onEdit, onType, flash }) => (
+  <li className={`flex items-center gap-2 rounded-md border-l-4 border-[var(--navy)] py-2 pl-3 pr-1 text-sm [transition:background-color_.3s] ${flash ? "bg-orange-200 ring-2 ring-orange-400" : "bg-[var(--panel)]"}`} data-testid={`planned-leg-${n}`} data-flash={flash || undefined}>
     <div className="min-w-0 flex-1">
       <p className="break-words font-bold">Leg {n + 2}: {[leg.route_start, leg.route_dest].filter(Boolean).join(" to ")}</p>
       <p className="text-xs text-[var(--muted)]">{dmyt(leg.depart_at) || "Departure not set"} - {dmyt(leg.finish_at)} · {arriveType(leg.arrive_type)?.label}</p>
@@ -94,6 +113,18 @@ export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft
   const [legDirty, setLegDirty] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [placing, setPlacing] = useState(false);
+  // Legs whose dates were just moved (here, or by Trip Planning's Departure): orange for 5 seconds.
+  const [flashKeys, setFlashKeys] = useState([]);
+  useEffect(() => {
+    const on = (e) => setFlashKeys(e.detail || []);
+    window.addEventListener(LEGS_FLASH, on);
+    return () => window.removeEventListener(LEGS_FLASH, on);
+  }, []);
+  useEffect(() => {
+    if (!flashKeys.length) return undefined;
+    const t = setTimeout(() => setFlashKeys([]), 5000);
+    return () => clearTimeout(t);
+  }, [flashKeys]);
   const first = firstLeg(start, dest, weather);
   const all = [first, ...legs];
   const points = [start, dest, ...legs.map((l) => l.route_dest)];
@@ -114,6 +145,7 @@ export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft
     return [...all.slice(0, at), added, ...(moved ? [moved] : []), ...all.slice(at + 1)];
   };
   // An edited leg's DESTINATION and finish carry on to the next leg's START and departure, where they still matched.
+  // Its Departure on a new day moves every later leg by those days too; the moved rows flash orange for 5 seconds.
   const save = (leg) => {
     if (edit.insert !== undefined) {
       onLegs(insert(leg, edit.insert));
@@ -123,8 +155,13 @@ export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft
       return;
     }
     const old = legs[edit.at];
+    const days = (old && moved(old.depart_at, leg.depart_at)?.days) || 0;
     const follow = (x) => (!old ? x : { ...x, ...(x.route_start === old.route_dest ? { route_start: leg.route_dest } : {}), ...(x.depart_at === old.finish_at ? { depart_at: leg.finish_at } : {}) });
-    onChange({ legs: old ? legs.map((x, n) => (n === edit.at ? leg : n === edit.at + 1 ? follow(x) : x)) : [...legs, leg] });
+    const D = { days, mins: 0 };
+    const next = (x) => { const f = follow(x); return !days ? f : { ...f, depart_at: f.depart_at !== x.depart_at ? f.depart_at : shift(x.depart_at, D), finish_at: shift(x.finish_at, D) }; };
+    const nextLegs = old ? legs.map((x, n) => (n === edit.at ? leg : n === edit.at + 1 ? next(x) : n > edit.at && days ? shiftLeg(x, days) : x)) : [...legs, leg];
+    onChange({ legs: nextLegs });
+    if (days) setFlashKeys(nextLegs.map(legKey).filter((_, n) => n > edit.at));
     setEdit(null);
     setLegDirty(false);
     if (leg.arrive_type === "dock") setConfirm(true);
@@ -149,7 +186,7 @@ export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft
         <ul className="flex flex-col gap-1.5">
           {first.arrive_type === "transit" && <TransitHint leg={1} next={legs[0]} />}
           {legs.map((l, n) => [
-            <LegRow key={l.id ?? n} leg={l} n={n} end={n === legs.length - 1} onEdit={() => setEdit({ at: n, leg: l })} onType={(t) => setType(n, t)} />,
+            <LegRow key={l.id ?? n} leg={l} n={n} end={n === legs.length - 1} onEdit={() => setEdit({ at: n, leg: l })} onType={(t) => setType(n, t)} flash={flashKeys.includes(legKey(l, n))} />,
             l.arrive_type === "transit" && n < legs.length - 1 && <TransitHint key={`hint-${l.id ?? n}`} leg={n + 2} next={legs[n + 1]} />,
           ])}
         </ul>
@@ -163,6 +200,7 @@ export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft
             <DialogDescription>Plan this leg of the trip. Pick Returning to Dock for the last leg.</DialogDescription>
           </DialogHeader>
           {edit && <LegForm onDirty={setLegDirty} leg={edit.leg} n={edit.insert !== undefined ? Math.max(edit.insert, 0) : edit.at + 1} onSave={save}
+            later={edit.insert === undefined ? legs.length - 1 - edit.at : 0}
             end={edit.insert !== undefined ? edit.insert === points.length - 1 : edit.at === legs.length - 1}
             onDelete={edit.insert === undefined ? () => { const n = edit.at; setEdit(null); setLegDirty(false); remove(n); } : null} />}
         </DialogContent>
