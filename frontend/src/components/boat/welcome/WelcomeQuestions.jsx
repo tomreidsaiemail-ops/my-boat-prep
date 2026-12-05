@@ -74,8 +74,8 @@ const TripTourExtra = ({ onTour, onLater }) => (
       <span>Take the &quot;<button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onTour(); }}
         className="mbp-glow rounded px-0.5 font-extrabold text-[var(--navy)] underline underline-offset-2" data-testid="welcome-trip-tour-link">Trip Planning step-by-step</button>&quot; tour on the Model Vessel</span>
     </label>
-    <p className="text-sm" data-testid="welcome-trip-tour-help">The tour is also available under &quot;Help-&gt;Model Vessel-&gt;Trip Planning step-by-step&quot;
-      <ShowMe onClick={() => showTutorial("app-menu-help-model-wizard-trip-planning-step-by-step")} testId="welcome-show-trip-tutorial-btn" /></p>
+    <p className="text-sm" data-testid="welcome-trip-tour-help">The tour is also available under &quot;Help-&gt;Trip Planning Tour&quot;
+      <ShowMe onClick={() => showTutorial("app-menu-help-trip-planning-tour")} testId="welcome-show-trip-tutorial-btn" /></p>
     <label className="flex cursor-pointer items-start gap-2 text-sm font-bold" data-testid="welcome-trip-later">
       <input type="checkbox" checked={false} onChange={onLater} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="welcome-trip-later-checkbox" />
       <span>Thanks I will check out the tour later, I want to see what else My Boat Prep does</span>

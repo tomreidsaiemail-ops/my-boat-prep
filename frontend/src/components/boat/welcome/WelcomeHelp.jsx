@@ -8,7 +8,9 @@ export const ShowMe = ({ onClick, testId, children = "Show me" }) => (
   <button type="button" onClick={onClick} className="ml-1 inline rounded border border-[var(--navy)] bg-white px-1.5 align-baseline text-sm font-bold text-[var(--navy)] hover:bg-[var(--navy)] hover:text-white" data-testid={testId}>{children}</button>
 );
 // Help drop-down highlighted, then Help > Model Vessel opens and one of its tutorials glows (Crew Registration and Invites unless another is named); Model Vessel folds and glows, then the menu closes.
+// A Help item outside Model Vessel (e.g. the Trip Planning Tour) just glows in Help.
 export const showTutorial = async (item = "app-menu-help-model-wizard-crew-registration") => {
+  const model = item.startsWith("app-menu-help-model-wizard-");
   window.scrollTo({ top: 0, behavior: "smooth" });
   await wait(400);
   openMenu("menu");
@@ -16,15 +18,16 @@ export const showTutorial = async (item = "app-menu-help-model-wizard-crew-regis
   openMenu("help");
   await wait(100);
   await glow("app-menu-help-item", 2000);
-  openMenu("model");
-  await wait(2000);
+  if (model) { openMenu("model"); await wait(2000); }
   const el = document.querySelector(`[data-testid^="${item}"]`);
   if (!el) return;
   el.scrollIntoView({ block: "nearest" });
   await glow(el.dataset.testid, 5000);
-  closeMenu("model");
-  await wait(150);
-  await glow("app-menu-help-model-vessel-item", 5000);
+  if (model) {
+    closeMenu("model");
+    await wait(150);
+    await glow("app-menu-help-model-vessel-item", 5000);
+  }
   closeMenu("help");
   closeMenu("menu");
 };

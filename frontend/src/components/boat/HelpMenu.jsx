@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { CheckCircle2, ChevronDown, GraduationCap, HelpCircle, Package, RotateCcw, Route, Ship, Sparkles } from "lucide-react";
 import { LinkedText } from "@/components/boat/LinkedText";
 import { useMenuOpen } from "@/lib/glow";
+import { TRIP_GUIDE } from "@/lib/tripGuide";
 
 const PREFIX = /^\s*admin\s*-\s*help panel\s*-\s*/i;
 const TITLES = { "batch magic scan button": "Batch Magic Scan...", "ships log": "Ship's Log..." };
@@ -14,11 +15,11 @@ const titleOf = (name) => {
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const GROUPS = [
-  { title: "Trip Planning and getting underway", icon: Route, names: ["mmn routing guidance", "planning routes and inviting crew", "ignore 300 metre warning", "ships log passage folders", "ships log", "creating crew walkthroughs"] },
   { title: "Magic Features", icon: Sparkles, names: ["batch magic scan button", "magic bartender", "magic fish whisperer"] },
 ];
-// Boat Inventory's own help panels: shown in Boat Inventory, not in Help (Help has the Boat Inventory Tour instead).
-const NOT_IN_MENU = ["how to make a zone map", "how to take your boat inventory", "zone map selection"];
+// Shown where they're used (Boat Inventory, trip planning, Ship's Log, settings), not in Help: Help has the Boat Inventory and Trip Planning Tours instead.
+const NOT_IN_MENU = ["how to make a zone map", "how to take your boat inventory", "zone map selection",
+  "mmn routing guidance", "planning routes and inviting crew", "ignore 300 metre warning", "ships log passage folders", "ships log", "creating crew walkthroughs"];
 const keyOf = (name) => name.replace(PREFIX, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 // Help > the grouped cascades first (in the order above), then every other admin "Help Panel" list A-Z.
@@ -49,6 +50,9 @@ const Pick = ({ h, onPick }) => <DropdownMenuItem onSelect={() => onPick(h)} cla
 export const HelpSubMenu = ({ items: { groups = [], rest = [] } = {}, onPick, onModelWalkthrough, wizards = [], welcome }) => {
   const [open, setOpen] = useState(false);
   useMenuOpen("help", setOpen);
+  // The Trip Planning step-by-step guide is its own "Trip Planning Tour..." under the Boat Inventory Tour, not under Model Vessel.
+  const trip = onModelWalkthrough && wizards.find((w) => w.key === TRIP_GUIDE.key);
+  const models = wizards.filter((w) => w.key !== TRIP_GUIDE.key);
   if (!groups.length && !rest.length && !welcome && !(onModelWalkthrough && wizards.length)) return null;
   // Opens downwards inside the menu, so the cascade fits on a phone screen.
   return (
@@ -70,10 +74,16 @@ export const HelpSubMenu = ({ items: { groups = [], rest = [] } = {}, onPick, on
             </Cascade>
           ))}
           {welcome?.tour && <DropdownMenuItem onSelect={welcome.tour} className="pl-3" data-testid="app-menu-help-boat-inventory-tour"><Package className="mr-2 h-4 w-4 shrink-0" />Boat Inventory Tour...</DropdownMenuItem>}
+          {trip && (
+            <DropdownMenuItem onSelect={() => onModelWalkthrough(trip)} className="pl-3" data-testid="app-menu-help-trip-planning-tour">
+              <Route className="mr-2 h-4 w-4 shrink-0" />Trip Planning Tour...
+              {trip.done && <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-[var(--green)]" aria-label="Finished" data-testid="app-menu-help-trip-planning-tour-done" />}
+            </DropdownMenuItem>
+          )}
           {rest.map((h) => <Pick key={h.title} h={h} onPick={onPick} />)}
-          {onModelWalkthrough && wizards.length > 0 && (
+          {onModelWalkthrough && models.length > 0 && (
             <Cascade title="Model Vessel" icon={GraduationCap} testId="app-menu-help-model-vessel" tone="border-emerald-200" openOn="model">
-              {wizards.map((w) => (
+              {models.map((w) => (
                 <DropdownMenuItem key={w.key} onSelect={() => onModelWalkthrough(w)} className="pl-3" data-testid={`app-menu-help-model-wizard-${slug(w.title)}`}>
                   {w.title}...
                   {w.credited > 0 && <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-extrabold text-amber-800 ring-1 ring-amber-300" title={`Earned ${w.credited} extra magic`} data-testid={`app-menu-help-model-wizard-${slug(w.title)}-credit`}>+{w.credited} magic</span>}
