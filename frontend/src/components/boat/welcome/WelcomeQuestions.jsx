@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Home, X } from "lucide-react";
 import { glow } from "@/lib/glow";
+import { GUIDE_BOX } from "@/lib/findGuide";
 import { ShowMe, showTutorial } from "@/components/boat/welcome/WelcomeHelp";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -38,7 +39,11 @@ const FindNoteDialog = ({ open, onContinue, onDive, tour }) => (
       <Bullets testId="welcome-find-note-setup" items={["Boat type, Make, Model and year of manufacture", "Give you a blank schematic that you can replace later",
         "Guide you through, opening the Galley zone and magic scanning a cutlery drawer with a sample cutlery drawer image that you can also replace later", "Help you find what you scanned"]} />
       <hr className="border-[var(--line)]" />
-      <TourDive tour={tour} onDive={onDive} testId="welcome-find-note" />
+      <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="welcome-find-note-dive">
+        {tour && <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-tour">Help me get started with that Cutlery Drawer example <Check className="h-5 w-5 shrink-0 text-emerald-600" strokeWidth={3} /></p>}
+        <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-dive-text"><Home className="h-4 w-4 shrink-0" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4 shrink-0" /></p>
+        <button type="button" className="btn-solid h-10 self-start px-6" onClick={onDive} data-testid="welcome-find-note-dive-btn">Continue...</button>
+      </div>
     </DialogContent>
   </Dialog>
 );

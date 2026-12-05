@@ -16,14 +16,15 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g
 const GROUPS = [
   { title: "Trip Planning and getting underway", icon: Route, names: ["mmn routing guidance", "planning routes and inviting crew", "ignore 300 metre warning", "ships log passage folders", "ships log", "creating crew walkthroughs"] },
   { title: "Magic Features", icon: Sparkles, names: ["batch magic scan button", "magic bartender", "magic fish whisperer"] },
-  { title: "Boat Inventory", icon: Package, names: ["how to make a zone map", "how to take your boat inventory", "zone map selection"] },
 ];
+// Boat Inventory's own help panels: shown in Boat Inventory, not in Help (Help has the Boat Inventory Tour instead).
+const NOT_IN_MENU = ["how to make a zone map", "how to take your boat inventory", "zone map selection"];
 const keyOf = (name) => name.replace(PREFIX, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 // Help > the grouped cascades first (in the order above), then every other admin "Help Panel" list A-Z.
 export const helpMenuItems = (panels = []) => {
   const all = panels.filter((p) => p.items?.length).map((p) => ({ key: keyOf(p.name), title: titleOf(p.name), items: p.items }));
-  const grouped = new Set(GROUPS.flatMap((g) => g.names));
+  const grouped = new Set([...GROUPS.flatMap((g) => g.names), ...NOT_IN_MENU]);
   return {
     groups: GROUPS.map((g) => ({ ...g, items: g.names.map((n) => all.find((h) => h.key === n)).filter(Boolean) })).filter((g) => g.items.length),
     rest: all.filter((h) => !grouped.has(h.key)).sort((a, b) => a.title.localeCompare(b.title)),
@@ -68,6 +69,7 @@ export const HelpSubMenu = ({ items: { groups = [], rest = [] } = {}, onPick, on
               {g.items.map((h) => <Pick key={h.title} h={h} onPick={onPick} />)}
             </Cascade>
           ))}
+          {welcome?.tour && <DropdownMenuItem onSelect={welcome.tour} className="pl-3" data-testid="app-menu-help-boat-inventory-tour"><Package className="mr-2 h-4 w-4 shrink-0" />Boat Inventory Tour...</DropdownMenuItem>}
           {rest.map((h) => <Pick key={h.title} h={h} onPick={onPick} />)}
           {onModelWalkthrough && wizards.length > 0 && (
             <Cascade title="Model Vessel" icon={GraduationCap} testId="app-menu-help-model-vessel" tone="border-emerald-200" openOn="model">

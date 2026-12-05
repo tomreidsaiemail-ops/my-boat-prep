@@ -74,6 +74,7 @@ import { glow } from "@/lib/glow";
 import { identityFull } from "@/components/boat/zone/CreateOverviewButton";
 import { InventorySearchDialog } from "@/components/boat/InventorySearchDialog";
 import { findWords, ownCutleryPhoto, startGalleyTour, useFindGuide } from "@/lib/findGuide";
+import { areaPhotos, withPhotos } from "@/components/boat/inventory/CupboardPhoto";
 import { TransferStartDialog } from "@/components/boat/transfer/TransferStartDialog";
 import { TransferWizard } from "@/components/boat/transfer/TransferWizard";
 import { TransferPanel } from "@/components/boat/transfer/TransferPanel";
@@ -1305,8 +1306,27 @@ export default function BoatPrep({ boatId, boats }) {
   const welcomeMenu = {
     open: () => { setActiveId("welcome"); window.scrollTo({ top: 0, behavior: "smooth" }); },
     restart: () => setRestartAsk(true),
+    tour: crew ? undefined : () => (ownCutleryPhoto(areas) ? setTourAsk(true) : makeHome("boatInventory", true, true)),
   };
   const [restartAsk, setRestartAsk] = useState(false);
+  // Help > Boat Inventory Tour: the tour needs the sample Cutlery Drawer image, so the drawer's own photo goes first (its items stay).
+  const [tourAsk, setTourAsk] = useState(false);
+  const dropCutleryPhoto = () => {
+    mutate((s) => ({ ...s, areas: (s.areas || []).map((a) => (!a.parent_id && /^cutlery drawer$/i.test(String(a.name || "").trim()) ? withPhotos(a, areaPhotos(a).filter((p) => p.sample)) : a)) }));
+    setTourAsk(false);
+    makeHome("boatInventory", true, true);
+  };
+  // Welcome's "Make Home, and Open Boat Inventory" (and the Help tour): straight there, set up first if needed.
+  function makeHome(id, open = false, tour = false) {
+    changeBoatField("home_list", id); toast.success("Home list changed");
+    if (open) pickList(id);
+    const setup = id === "boatInventory" && !boats.current.model && !identityFull(boat);
+    // With the Cutlery Drawer example: the Galley tour starts once Set Up is done (or straight away).
+    setTourAfterSetup(tour && setup);
+    if (setup) setSetupOpen(true);
+    else if (tour) setTimeout(startGalleyTour, 500);
+    else if (!open) setGoList({ id, name: allLists.find((l) => l.id === id)?.name || "that list" });
+  }
   const restartWelcome = () => api.post("/welcome/restart").then(() => {
     setRestartAsk(false);
     if (!crew && !boats.current.model) changeBoatField("home_list", "welcome");
@@ -1545,7 +1565,7 @@ export default function BoatPrep({ boatId, boats }) {
     <ModelWalkthroughConfirm open={!!modelAsk} title={modelAsk?.title} from={boats.current.vessel} onConfirm={switchToModel} onClose={() => setModelAsk(null)} />
     <main className="relative mx-auto flex max-w-xl flex-col gap-4 px-4 pb-16 pt-5" data-testid="boat-prep-app">
       {!user.is_admin && <BoatWatermark boat={boats.current} />}
-      <Header welcome={masterSkipper ? { open: notForMaster, restart: notForMaster } : welcomeMenu} listTools={active.id === "welcome" ? undefined : { reset: () => reset("bottom"), exportCurrent: () => exportLists(true, "bottom"), exportAll: () => exportLists(false, "bottom"), excel: () => setDialog({ type: "excel" }), locked: !premium }} helpPanels={helpPanels} onModelWalkthrough={masterSkipper ? notForMaster : boats.boats.some((b) => !b.crew) ? startWalkthrough : undefined} wizards={modelBoat ? [...wizards, { ...TRIP_GUIDE, done: tg.stage === "done" }] : wizards} gps={gps} broadcast={broadcast} broadcastSent={tr?.last} online={online} pending={pending} onGoOffline={goOffline} onGoOnline={goOnline} tripDate={tripDate} onDateChange={setTripDate} onOpenFaq={openFaq} onBartender={crew || notFor("provision") ? undefined : openBartender} onFish={openFish}
+      <Header welcome={masterSkipper ? { open: notForMaster, restart: notForMaster, tour: notForMaster } : welcomeMenu} listTools={active.id === "welcome" ? undefined : { reset: () => reset("bottom"), exportCurrent: () => exportLists(true, "bottom"), exportAll: () => exportLists(false, "bottom"), excel: () => setDialog({ type: "excel" }), locked: !premium }} helpPanels={helpPanels} onModelWalkthrough={masterSkipper ? notForMaster : boats.boats.some((b) => !b.crew) ? startWalkthrough : undefined} wizards={modelBoat ? [...wizards, { ...TRIP_GUIDE, done: tg.stage === "done" }] : wizards} gps={gps} broadcast={broadcast} broadcastSent={tr?.last} online={online} pending={pending} onGoOffline={goOffline} onGoOnline={goOnline} tripDate={tripDate} onDateChange={setTripDate} onOpenFaq={openFaq} onBartender={crew || notFor("provision") ? undefined : openBartender} onFish={openFish}
         onShopScan={!crew || crewPro ? () => openStores("shopScan") : undefined} onSyncStores={syncOn && (!crew || crewPro) ? () => openStores("syncStores") : undefined}
         onBuilder={crew ? undefined : () => guard() && setDialog({ type: "builder" })}
         onImport={crew ? undefined : () => guard() && setDialog({ type: "import" })}
@@ -1690,16 +1710,7 @@ export default function BoatPrep({ boatId, boats }) {
         <>
           {active.id === "welcome" && <WelcomeScreen key={welcomeRun} online={online} welcomeHome={homeList.id === "welcome"} homeId={homeList.id} homeName={homeList.name}
             mayday={crew ? undefined : { ready: radioReady, onSetup: () => setMaydaySetup(true) }}
-            onMakeHome={crew ? () => toast.info("Only the skipper can change the home list") : (id, open = false, tour = false) => {
-              changeBoatField("home_list", id); toast.success("Home list changed");
-              if (open) pickList(id); // "Make Home, and Open Boat Inventory": straight there, set up first if needed
-              const setup = id === "boatInventory" && !boats.current.model && !identityFull(boat);
-              // With the Cutlery Drawer example: the Galley tour starts once Set Up is done (or straight away).
-              setTourAfterSetup(tour && setup);
-              if (setup) setSetupOpen(true);
-              else if (tour) setTimeout(startGalleyTour, 500);
-              else if (!open) setGoList({ id, name: allLists.find((l) => l.id === id)?.name || "that list" });
-            }}
+            onMakeHome={crew ? () => toast.info("Only the skipper can change the home list") : makeHome}
             tour={!crew && !ownCutleryPhoto(areas)}
             onTutorial={launchTutorial}
             onTripGuide={crew ? undefined : () => startWalkthrough(TRIP_GUIDE)}
@@ -1743,6 +1754,9 @@ export default function BoatPrep({ boatId, boats }) {
       <ConfirmDelete item={restartAsk ? "welcome" : null} onClose={() => setRestartAsk(false)} onConfirm={restartWelcome} danger={false} testId="welcome-restart"
         title="Go through Welcome again from the start?" confirmLabel="Continue to Welcome" cancelLabel="Cancel"
         note={crew || boats.current.model ? "Your Welcome answers will be cleared so you can start fresh." : "Your Welcome answers will be cleared so you can start fresh, and Welcome will be made your Home screen."} />
+      <ConfirmDelete item={tourAsk ? "tour" : null} onClose={() => setTourAsk(false)} onConfirm={dropCutleryPhoto} testId="inventory-tour-photo"
+        title="Remove the Cutlery Drawer photo?" confirmLabel="Remove photo and start tour" cancelLabel="Cancel"
+        note="The Boat Inventory Tour Magic Scans a sample Cutlery Drawer image, so the Cutlery Drawer's current photo will be removed first. Its items stay, and you can add your own photo again afterwards." />
       {active.id !== "welcome" && <ActionBar zone="bottom" warn={warn === "bottom" && !ready} onReset={() => reset("bottom")} onExport={(c) => exportLists(c, "bottom")} onExcel={() => setDialog({ type: "excel" })} locked={!premium} buttons={!!user.show_list_footer} />}
       {!premium && !EMERGENCY[active.id] && <AdBanner online={online} onRemoveAds={() => askUpgrade("Removing ads")} />}
       <CreateListDialog open={dialog?.type === "list"} online={online} onConfirm={createList} onClose={() => setDialog(null)} />
