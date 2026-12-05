@@ -20,8 +20,8 @@ export const QuickTripsBox = ({ quick, onQuick, onName }) => {
     toast.success(opts.fresh ? "Provisions copied to the Quick Provisions List" : "Quick Trips and Provisioning is on");
   };
   return (
-    <div className={`flex flex-col gap-2 rounded-md border-[1.5px] px-3 py-2 ${quick.on ? "border-[var(--red)] bg-red-50" : "border-[var(--line)]"}`} data-testid="quick-trips-box">
-      <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm font-bold" data-autosave>
+    <div className={`flex flex-col gap-2 rounded-md border-[1.5px] px-3 py-2 ${quick.on ? "border-[var(--red)] bg-red-50" : "border-[var(--line)]"}`} data-autosave data-no-dirty data-testid="quick-trips-box">
+      <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm font-bold">
         <Checkbox checked={quick.on} onCheckedChange={(v) => tick(!!v)} className="h-5 w-5" data-testid="quick-trips-checkbox" />
         Quick Trips and Provisioning
       </label>

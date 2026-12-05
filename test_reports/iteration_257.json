@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only test of Quick Trips and Provisioning at 420x900 as skipper (test_session_pro_1, TEST_Kia Ora/main) plus the crew side (test_session_free_1). All 10 requested features PASS. Found and fixed 1 bug: closing the crew window after ticking/unticking Quick Trips or editing the box's quick trip name showed a wrong 'Discard your changes?' prompt, even though everything had already saved. Notes below for E1.",
+  "verified_passing": [
+    "Unticking quick-trips-checkbox shows the toast 'Quick Trips and Provisioning is off...'. The crew list goes back to 2 Trip Planning groups with crew-trip-link-* links, RSVP summaries and 'No reply yet'. crew-trip-name shows the Trip Planning name again ('Quick Trip Plan Draft').",
+    "Ticking it again opens quick-trips-dialog with the full message (all WE/WHY bullets, including the nested 'a skipper likes the idea' bullets). quick-trip-name-input is prefilled with the last quick trip name. quick-trips-copy-choice appears with the fresh radio as the default. Cancel closes the dialog and leaves the checkbox unticked.",
+    "KEEP choice: in the DB the Quick Provisions List kept Bread and Milk with Beta Crew. The toast says 'is on'.",
+    "FRESH choice: a fresh copy of Provisions with no shoppers. Milk was ticked in Provisions but was copied unticked. Provisions itself was unchanged. Toast: 'Provisions copied to the Quick Provisions List'.",
+    "Clear warning: I gave the Bakery aisle to Beta Crew via assign-shoppers-btn while OFF. Ticking then showed red quick-trips-clear-warning ('The shoppers given 1 Trip Shopping List aisle will be cleared...'). After confirming, Trip Shopping List aisles with a shopper = 0 (DB), and the 'TRIP SHOPPING LIST (4)' crew card titles went away.",
+    "While ON: quick-trip-name-box-input saves on blur; crew-trip-name and crew-trip-name-quick update to match. There is one group, crew-trip-group-quick, with 0 crew-trip-link-* and no 'Trip Planning', I'm in, Can't make it or 'No reply yet' text.",
+    "Quick Assign Shoppers from the crew window: the dialog opens on top of the crew window. Shopper options are Pro Tester / TEST Free Crew / Beta Crew. Tick all / Tick unassigned / Clear all work, and the apply label changes to match. Applying shows a toast and closes the dialog, and the crew window stays open (Escape also closes only the top dialog). The card shows 'QUICK PROVISIONS LIST (n)'. WhatsApp Copy puts the correct text on the clipboard. Peek says 'From the Quick Provisions List, aisle by aisle.' Send email works: 1 email sent to test.user.free@example.com and the card shows 'list sent just now'.",
+    "Lists: list-option-quickProvisions is labelled 'Quick Provisions List'. quick-assign-shoppers-btn shows only while ON. Shopper badges show, and clearing a shopper (Not assigned) works. list-delete-list-btn is hidden while ON and shown while OFF.",
+    "Provisions: red quick-trips-active-link 'Quick Trips and Provisioning Active' shows under the hop bubbles while ON and opens the crew window; hidden while OFF and for crew. Trip Planning/Shopping/Meal Plan bubbles, assign-shoppers-btn and mpa buttons are all still there.",
+    "Persistence: after reload the checkbox state, the quick trip name and the Quick Provisions List items/shoppers are all kept.",
+    "Crew side: after switching to the CREW 'TEST_Kia Ora' boat, the crew sees the Quick Provisions List. Bread, given to TEST Free Crew, has data-mine=true. No quick-assign-shoppers-btn for crew."
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "QuickTripsBox in CrewDialog", "issue": "FIXED: closing the crew window after ticking or unticking Quick Trips, or after editing the quick trip name in the box, showed a wrong 'Discard your changes?' prompt (discard-changes-dialog) even though everything had saved. Cause: data-autosave was only on the checkbox label, so the name input (which appears or disappears when you toggle) was included in the dialog's dirty snapshot. Fix: moved data-autosave and added data-no-dirty to the outer quick-trips-box div. Retested: no prompt in either direction.", "selector": "[data-testid=quick-trips-box]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: with Quick Trips ON, the crew's own boat view still shows the 'PLANNED VOYAGES' card with Trip Planning links and I'm in / Can't make it buttons. Decide whether to hide it so it matches the 'no Trip Planning groups / replies' rule in the skipper's crew window.",
+    "Minor: while Quick Trips is ON, tapping delete on the Quick Provisions List shows the toast '... is part of every trip, so it can't be deleted' (line 844 of BoatPrep.jsx). The wording doesn't fit here; something like 'can't be deleted while Quick Trips and Provisioning is on' would be clearer. rename-list-btn is still available on the Quick Provisions List.",
+    "Minor: the crew card status reads 'Buying 1 item from Provisions'. The aisle name defaults to 'Provisions' for a flat Quick Provisions List, which could be mistaken for the Provisions list."
+  ],
+  "critical_code_review_comments": [
+    "BoatPrep.jsx is 1949 lines, well over the 700 limit.",
+    "setQuickTrips(false) keeps quick_trip_name (good, it is reused as the prefill). The fresh copy drops shopper/checked as intended.",
+    "Shopping send history (shopping_sends / 'list sent 1 week ago (changed since...)') is shared between Trip Shopping List and Quick Provisions List sends, so the status after switching mode can be misleading."
+  ],
+  "updated_files": ["/app/frontend/src/components/boat/crew/QuickTripsBox.jsx"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested features (10/10) after 1 fix"},
+  "seed_data_creation": "None. Restored test-user-pro/main after testing: quick_prov=false, quick_trip_name='Saturday at Tawa Bay', quickProvisions back to the original Bread/Milk->Beta Crew, Ice unassigned, Provisions Milk unticked. Trip Shopping List aisle shoppers = 0, the same as before. Backup: /tmp/ub_pro_backup.json. One shopping email was sent to test.user.free@example.com.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use 420x900 and dismiss 'Not now'. The free user has its own boat also named TEST_Kia Ora; pick the boat-selector option containing 'CREW' to reach test-user-pro/main. Free user loads with Crew Registration and Inventory Setup dialogs; press Escape to close them. Shadcn list-selector: click it, then click [data-testid=list-option-<id>] with force. Back up user_boats owner test-user-pro before testing and restore with targeted $set."
+}

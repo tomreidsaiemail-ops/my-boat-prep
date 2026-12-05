@@ -841,7 +841,7 @@ export default function BoatPrep({ boatId, boats }) {
   const keepList = NO_DELETE.includes(active.id) || (quick && active.id === QUICK_LIST_ID);
   const askDeleteList = () => {
     if (!guard()) return;
-    if (keepList) { toast.info(`${active.name} is part of every trip, so it can't be deleted`); return; }
+    if (keepList) { toast.info(active.id === QUICK_LIST_ID ? `${active.name} can't be deleted while Quick Trips and Provisioning is on` : `${active.name} is part of every trip, so it can't be deleted`); return; }
     if (registry.length <= 1) { toast.error("You need to keep at least one list"); return; }
     // A template list the admin has since retired is the skipper's own list now: Reset All can't bring it back.
     const retired = active.id.startsWith("tpl_") && !templateIds(templates).includes(active.id);

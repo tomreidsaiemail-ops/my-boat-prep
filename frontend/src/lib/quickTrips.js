@@ -9,10 +9,10 @@ export const copyProvisions = (items = []) => items.map(({ shopper: _s, checked:
 // Quick Provisions items in the Trip Shopping List shape (shopper aisle headings + rows), so the crew shopping tools read them unchanged.
 export const quickShopRows = (items = []) => {
   const groups = new Map();
-  let head = "Provisions";
+  let head = QUICK_LIST_NAME;
   items.forEach((it, k) => {
     if (!it.indent) {
-      head = items[k + 1]?.indent ? itemText(it) || "Provisions" : "Provisions";
+      head = items[k + 1]?.indent ? itemText(it) || QUICK_LIST_NAME : QUICK_LIST_NAME;
       if (items[k + 1]?.indent) return;
     }
     const who = String(it.shopper || "").trim();
