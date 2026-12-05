@@ -17,8 +17,8 @@ const Chip = ({ c, on, placed, onTap }) => (
   </button>
 );
 
-// Set Up Wizard: just this step's colours above the schematic. One colour is ready to tap; with several, tap a colour first. Tapping again moves it.
-export const ZoneTapPanel = ({ boat, map, online, colours, text, big, onMaps }) => {
+// Set Up Wizard: just this step's colours above the schematic (always the whole drawing, no sideways scrolling). One colour is ready to tap; with several, tap a colour first. Tapping again moves it.
+export const ZoneTapPanel = ({ boat, map, online, colours, text, onMaps }) => {
   const [swatches, setSwatches] = useState(map.swatches || []);
   const [armed, setArmed] = useState(colours.length === 1 ? colours[0].label : null);
   const box = useRef(null);
@@ -48,12 +48,10 @@ export const ZoneTapPanel = ({ boat, map, online, colours, text, big, onMaps }) 
         ))}
         {!colours.length && <span className="text-xs text-[var(--muted)]" data-testid="setup-tap-no-colours">No colours for this in Admin - Zone Map Predetermined Colours yet.</span>}
       </div>
-      <div className={`rounded-md border border-[var(--line)] bg-white ${big ? "overflow-x-auto" : "p-1"}`} data-testid="setup-tap-plan-wrap">
+      <div className="rounded-md border border-[var(--line)] bg-white p-1" data-testid="setup-tap-plan-wrap">
         <CalloutPlan src={boatMapUrl(boat, map)} alt="Your schematic" swatches={swatches} boxRef={box} onClick={tap} testId="setup-tap-plan"
-          imgClass={big ? "block rounded-md max-sm:w-[680px] max-sm:max-w-none sm:max-h-72 sm:max-w-full" : "block max-h-72 max-w-full rounded-md"}
-          className={`${armed ? "cursor-crosshair" : ""} ${big ? "max-sm:!max-w-none" : ""}`} />
+          imgClass="block max-h-72 max-w-full rounded-md" className={armed ? "cursor-crosshair" : ""} />
       </div>
-      {big && <p className="-mt-2 text-xs text-[var(--muted)] sm:hidden" data-testid="setup-tap-scroll-hint">Scroll the drawing sideways to reach the bow and stern.</p>}
     </div>
   );
 };
