@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-const WE = ["not tying crew and provisions to Meal Plans and Trip Planning", "allow the Provisions list to be the master shopping list",
-  "allowing crew members to be allocated to Provisions list items", "assumed skipper has everything on the Provisions list for trip duration"];
+const WE = ["not tying crew and provisions to Meal Plans and Trip Planning", "copying Provisions List to Quick Provisions List",
+  "allow the Quick Provisions List to be the master shopping list", "allowing crew members to be allocated to Quick Provisions List items",
+  "assumed skipper has everything on the Quick Provisions List for trip duration"];
 const WHY = ["a skipper may want some of the early crew onboarding features", "a skipper may have another trip planning tool, or have it written down",
   "somebody other than the skipper is doing the provisioning"];
 
