@@ -37,7 +37,7 @@ const copy = async (text) => { try { await navigator.clipboard.writeText(text); 
 // Invite toasts show at the top, clear of the Done button.
 const TOP = { position: "top-center" };
 
-export const InviteCrewDialog = ({ open, boat, details, areas = [], name, info, plan = "", trips = [], roleGroups = [], briefings = {}, shopRows = [], knownRole, onSaveBriefing, online, premium, onUpgrade, onInvited, onClose, onChangeAvailable }) => {
+export const InviteCrewDialog = ({ open, boat, details, areas = [], name, info, plan = "", trips = [], roleGroups = [], briefings = {}, shopRows = [], knownRole, onSaveBriefing, online, premium, onUpgrade, onInvited, onClose, onChangeAvailable, autoPick = "" }) => {
   const { user } = useAuth();
   const [crewName, setCrewName] = useState("");
   const [email, setEmail] = useState("");
@@ -180,7 +180,7 @@ export const InviteCrewDialog = ({ open, boat, details, areas = [], name, info, 
             </select>
           </label>
         )}
-        <RegisterPicker open={open} online={online} boatId={boat.boat_id} email={email} onPick={(c) => {
+        <RegisterPicker open={open} online={online} boatId={boat.boat_id} email={email} autoPick={autoPick} onPick={(c) => {
           const w = waitingOn(c.email || "");
           if (w) { toast.warning(`${c.name || c.email} has yet to respond to the first join request (${w.trip_name || "Trip Planning"}). Once they join, you can ask them to join another trip.`, { duration: 7000 }); return; }
           setCrewName(c.name.slice(0, 60)); setEmail(c.email); setError(""); setAskClear(""); setPicked(c); }} />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { api } from "@/lib/api";
 
@@ -11,9 +11,17 @@ const Chip = ({ c, active, onPick }) => (
 );
 
 // Pick who to invite from the skipper's crew register, split into Registered and not yet registered.
-export const RegisterPicker = ({ open, online, email, onPick, boatId }) => {
+// autoPick: a name to pick as soon as the register loads (e.g. a Quick Provisions shopper who isn't crew yet).
+export const RegisterPicker = ({ open, online, email, onPick, boatId, autoPick = "" }) => {
   const [crew, setCrew] = useState(null);
   useEffect(() => { if (open && online) api.get("/crew-register", { params: { boat_id: boatId } }).then(({ data }) => setCrew(data.crew)).catch(() => setCrew([])); }, [open, online, boatId]);
+  const auto = useRef("");
+  useEffect(() => {
+    if (!crew || !autoPick || auto.current === autoPick) return;
+    auto.current = autoPick;
+    const c = crew.find((x) => (x.name || "").replace(/[()]/g, "").trim().toLowerCase() === autoPick.trim().toLowerCase());
+    if (c) onPick(c);
+  }, [crew, autoPick]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!crew) return null;
   const on = (c) => c.email.toLowerCase() === email.trim().toLowerCase();
   const groups = [["Registered", crew.filter((c) => c.status === "registered"), "registered"], ["Unregistered", crew.filter((c) => c.status !== "registered"), "unregistered"]];

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Check, ChevronDown, ChevronRight, FileText, Flag, MapPin, Pencil, Plus, ShoppingBasket, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Check, ChevronDown, ChevronRight, FileText, Flag, MapPin, Pencil, Plus, ShoppingBasket, Trash2, UserPlus } from "lucide-react";
 import { ClampText, ExpandButton } from "@/components/boat/shipslog/ClampText";
 import { OrderNumber } from "@/components/boat/OrderNumber";
 import { outlineInfo } from "@/lib/outline";
@@ -33,7 +33,7 @@ const FoldButton = ({ id, folded, onFold }) => (
   </button>
 );
 
-const Row = ({ item, text, info, meal, onMeal, onToggle, onEdit, onDelete, emergency, tools, number, tickOnly, area, fold, pick, photo, logPhotoUrl, depth = 0, clamp, mine, when }) => {
+const Row = ({ item, text, info, meal, onMeal, onToggle, onEdit, onDelete, emergency, tools, number, tickOnly, area, fold, pick, photo, logPhotoUrl, depth = 0, clamp, mine, when, invite }) => {
   const [long, setLong] = useState(false);
   const open = !!clamp?.open.includes(item.id);
   const expand = clamp && long ? <ExpandButton id={item.id} open={open} onToggle={() => clamp.toggle(item.id)} /> : null;
@@ -55,10 +55,18 @@ const Row = ({ item, text, info, meal, onMeal, onToggle, onEdit, onDelete, emerg
           {area && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-900" data-testid={`checklist-item-area-${item.id}`}><MapPin className="h-3 w-3" />{area}</span>}
           {meal && <MealTypeBadge id={item.id} type={item.meal_type} />}
           {String(item.briefing || "").trim() && <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-900" title={item.briefing} data-testid={`checklist-item-briefing-badge-${item.id}`}><FileText className="h-3 w-3" />Role briefing</span>}
-          {String(item.shopper || "").trim() && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900" title={`${item.shopper} is buying this`} data-testid={`checklist-item-shopper-badge-${item.id}`}><ShoppingBasket className="h-3 w-3" />{item.shopper}</span>}
+          {!invite && String(item.shopper || "").trim() && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900" title={`${item.shopper} is buying this`} data-testid={`checklist-item-shopper-badge-${item.id}`}><ShoppingBasket className="h-3 w-3" />{item.shopper}</span>}
           {fold?.folded && <span className="text-xs font-bold text-sky-900" data-testid={`checklist-item-fold-summary-${item.id}`}>{info.subs} sub-item{info.subs === 1 ? "" : "s"} · {info.subsTicked} ticked</span>}
         </span>
       </button>
+      {invite && (
+        <div className="-mt-2 flex flex-wrap items-center gap-1.5 pb-3 pl-[3.25rem]" data-testid={`checklist-item-shopper-row-${item.id}`}>
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900" data-testid={`checklist-item-shopper-badge-${item.id}`}><ShoppingBasket className="h-3 w-3" />{item.shopper}, not crew</span>
+          <button type="button" onClick={invite} className="inline-flex items-center gap-1 rounded-full border-[1.5px] border-[var(--navy)] bg-white px-2 py-0.5 text-xs font-extrabold text-[var(--navy)] hover:bg-slate-100 [transition:background-color_.15s]" data-testid={`checklist-item-invite-${item.id}`}>
+            <UserPlus className="h-3 w-3" /> Invite
+          </button>
+        </div>
+      )}
       {tools}
     </div>
     {fold && <div className="flex shrink-0 items-start pt-2"><FoldButton id={item.id} folded={fold.folded} onFold={fold.onFold} /></div>}
@@ -79,7 +87,7 @@ const Row = ({ item, text, info, meal, onMeal, onToggle, onEdit, onDelete, emerg
 
 // `outline` is off while an area filter shows only part of the list, so groups and numbers would be misleading.
 // logTime: Ship's Log only, the event (and entry) time shown under each entry.
-export const Checklist = ({ items, labelFor, onToggle, onTickAll, onEdit, onDelete, onDeleteList, emergency, ordering, outline = true, onFlag, onMove, onPlace, onIndent, tickOnly, areaOf = () => null, folded = [], onFold, picks = false, photos = null, logPhotoUrl, depthOf, folderRow, clamp, onPlacePath, mine, logTime, onMealPick }) => {
+export const Checklist = ({ items, labelFor, onToggle, onTickAll, onEdit, onDelete, onDeleteList, emergency, ordering, outline = true, onFlag, onMove, onPlace, onIndent, tickOnly, areaOf = () => null, folded = [], onFold, picks = false, photos = null, logPhotoUrl, depthOf, folderRow, clamp, onPlacePath, mine, logTime, onMealPick, invite }) => {
   const tools = ordering && !tickOnly;
   const info = outline ? outlineInfo(items) : {};
   const hidden = (item) => outline && info[item.id]?.ancestors?.some((a) => folded.includes(a));
@@ -109,7 +117,7 @@ export const Checklist = ({ items, labelFor, onToggle, onTickAll, onEdit, onDele
         const inf = info[item.id];
         if (item.folder && folderRow) return folderRow(item);
         return (
-          <Row key={item.id} item={item} mine={!!mine?.(item)} when={logTime?.(item)} clamp={clamp} depth={depthOf ? depthOf(item.id) : 0} pick={picks} logPhotoUrl={logPhotoUrl} info={inf} meal={!!item.meal_type && isMealHead(items, item.id)} onMeal={onMealPick && isMealHead(items, item.id) ? () => onMealPick(item) : undefined} text={labelFor(item)} emergency={emergency} tickOnly={tickOnly} area={areaOf(item)}
+          <Row key={item.id} item={item} mine={!!mine?.(item)} invite={invite?.(item)} when={logTime?.(item)} clamp={clamp} depth={depthOf ? depthOf(item.id) : 0} pick={picks} logPhotoUrl={logPhotoUrl} info={inf} meal={!!item.meal_type && isMealHead(items, item.id)} onMeal={onMealPick && isMealHead(items, item.id) ? () => onMealPick(item) : undefined} text={labelFor(item)} emergency={emergency} tickOnly={tickOnly} area={areaOf(item)}
             fold={inf?.subs > 0 && onFold ? { folded: folded.includes(item.id), onFold: (f) => onFold(item.id, f) } : null}
             onToggle={() => onToggle(item.id)} onEdit={() => onEdit(item)} onDelete={() => onDelete(item.id)}
             photo={photos && (item.photo_id || item.after_id || photos.canEdit) && <ItemPhoto item={item} name={labelFor(item)} photos={photos} />}

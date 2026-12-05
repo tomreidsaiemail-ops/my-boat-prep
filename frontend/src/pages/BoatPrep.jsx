@@ -1089,6 +1089,26 @@ export default function BoatPrep({ boatId, boats }) {
     setDialog({ type: "shoppers" });
   };
   const openQuickShoppers = () => { loadShoppers(); setDialog({ type: "quickShoppers" }); };
+  // Quick Provisions shoppers who aren't joined or invited crew get "<name>, not crew" and an Invite bubble.
+  const [crewNames, setCrewNames] = useState(null);
+  useEffect(() => {
+    if (crew || !quick || active.id !== QUICK_LIST_ID || !online) return undefined;
+    const load = () => api.get(`/boats/${boats.current.boat_id}/crew`, { timeout: 20000 })
+      .then(({ data }) => setCrewNames([...(data.crew || []), ...(data.invites || []).filter((i) => !i.declined_at)].map((m) => String(m.name || "").replace(/[()]/g, "").trim().toLowerCase())))
+      .catch(() => {});
+    load();
+    window.addEventListener("mbp:crew-info", load);
+    return () => window.removeEventListener("mbp:crew-info", load);
+  }, [crew, quick, active.id, online, boats.current.boat_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const notCrew = (i) => {
+    const who = String(i.shopper || "").replace(/[()]/g, "").trim().toLowerCase();
+    return !!who && !!crewNames && who !== (user.name || "Skipper").trim().toLowerCase() && !crewNames.includes(who);
+  };
+  const inviteShopper = (name) => {
+    if (!premium) { askUpgrade("Crew sharing"); return; }
+    if (!online) { toast.error("You're offline. Invite crew when you have signal."); return; }
+    window.dispatchEvent(new CustomEvent("mbp:invite-crew", { detail: { name: name.replace(/[()]/g, "").trim() } }));
+  };
   useEffect(() => { window.addEventListener("mbp:quick-shoppers", openQuickShoppers); return () => window.removeEventListener("mbp:quick-shoppers", openQuickShoppers); }); // eslint-disable-line react-hooks/exhaustive-deps
   // Ticking Quick Trips and Provisioning: copy Provisions (unless kept), and clear the Trip Shopping List shoppers.
   const setQuickTrips = (on, { name = "", fresh = true } = {}) => mutate((s) => {
@@ -1597,6 +1617,7 @@ export default function BoatPrep({ boatId, boats }) {
       <Checklist items={logOn ? logFolders.visible : active.id === "provisions" ? withProvShoppers(shown, provWho) : shown} depthOf={logOn ? logFolders.depthOf : undefined} folderRow={logOn ? logFolders.folderRow : undefined} labelFor={labelFor} logPhotoUrl={active.id === "shipsLog" ? weatherUrl(boats.current.boat_id, crew ? boats.current.owner_id : null) : undefined} emergency={EMERGENCY[active.id]} tickOnly={!canEditList} photos={ITEM_PHOTO_LISTS.includes(active.id) ? itemPhotos : null} areaOf={premium ? areaName : undefined} picks={CREW_ROLES.test(active.name.trim())}
         onToggle={tapItem} onTickAll={crew || active.id === "shipsLog" || EMERGENCY[active.id] || /crew roles/i.test(active.name) ? undefined : tickAll} onDelete={askRemove} onEdit={(item) => { if (guard()) { setEditArea(item.area && areaName(item) ? item.area : ""); setEditMeal(null); setEditCook(null); if (isMealHead(items, item.id)) loadCooks(); setEditBriefing(fillDetails(item.briefing || "", boat)); setEditEventAt(active.id === "shipsLog" && loggedAt(item) ? toLocalInput(eventAt(item)) : ""); setDialog({ type: "edit", item }); } }} onDeleteList={keepList ? undefined : askDeleteList}
         ordering={ordering && !areaFilter && !listQ && active.id !== "shipsLog"} outline={!areaFilter && !listQ} onFlag={flag} onMove={move} onPlace={place} onPlacePath={placePath} onIndent={indent} folded={folded} onFold={setFold}
+        invite={!crew && quick && active.id === QUICK_LIST_ID ? (i) => (notCrew(i) ? () => inviteShopper(i.shopper) : undefined) : undefined}
         mine={active.id === QUICK_LIST_ID && quick && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === "provisions" && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === tripShop?.id && myShopName ? (i) => myAisleIds.has(i.id) : undefined}
         onMealPick={mealPlanOn() ? pickMeal : undefined}
         clamp={active.id === "shipsLog" ? { open: logOpen, toggle: (id) => setLogOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])) } : null} logTime={active.id === "shipsLog" ? logWhen : undefined} />)}

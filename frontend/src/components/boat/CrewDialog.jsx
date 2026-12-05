@@ -67,7 +67,7 @@ const Row = ({ title, sub, bubbles, rsvp, after, badge, onRemove, onEdit, label,
   </li>
 );
 
-export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "", quick = null, onQuick, onQuickName }) => {
+export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "", quick = null, onQuick, onQuickName, invitePick = "" }) => {
   const q = !!quick?.on;
   const tripName = q && quick.name ? quick.name : trip?.name;
   const list = q ? QUICK_LIST_NAME : undefined;
@@ -235,7 +235,7 @@ export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGr
         <EmailPartiesButton boatId={boat.boat_id} online={online} premium={premium} onUpgrade={onUpgrade} testId="crew-email-parties-btn" />
         <BoatTermsField boat={boat} value={info.boat_terms || ""} online={online} onSaved={load} />
         <button type="button" className="btn-solid h-12 shrink-0 justify-center" onClick={onClose} data-testid="crew-dialog-done-btn">Done</button>
-        <InviteCrewDialog open={inviting} boat={boat} details={details} areas={areas} name={name} info={info} plan={plan} trips={trips} roleGroups={roleGroups} briefings={briefings} shopRows={shopRows} onSaveBriefing={onSaveBriefing} knownRole={knownRole} online={online} premium={premium} onUpgrade={onUpgrade}
+        <InviteCrewDialog open={inviting} boat={boat} details={details} areas={areas} name={name} info={info} plan={plan} trips={trips} roleGroups={roleGroups} briefings={briefings} shopRows={shopRows} onSaveBriefing={onSaveBriefing} knownRole={knownRole} online={online} premium={premium} onUpgrade={onUpgrade} autoPick={invitePick}
           onInvited={load} onClose={() => setInviting(false)}
           onChangeAvailable={(draft) => {
             sessionStorage.setItem(INVITE_DRAFT, JSON.stringify(draft));
