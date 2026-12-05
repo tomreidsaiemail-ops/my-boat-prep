@@ -1,9 +1,11 @@
 // "!!-!!Highlight Lists" on a Model Vessel wizard step: while that step is on screen, the button or box named "Lists"
 // (and its label or entry box) glows light green. Several: "!!-!!Highlight Hamburger, !!-!!Highlight Lists".
 // A name is the thing's data-hl name (e.g. the menu button is "Hamburger"), else its label, aria-label, words or title; "*" matches anything.
-const HL = /,?\s*!!-!!\s*highlight\s+([^,]*?)\s*(?=,|$|@@|!!-!!)/gi;
+// A name runs to the next ", !!-!!Highlight", "@@" or the end of the line, so it can hold commas ("Confirm, and add another").
+const HL = /,?\s*!!-!!\s*highlight\s+(.*?)\s*(?=,\s*!!-!!|!!-!!|@@|$)/gi;
 const TARGET = 'button, a[href], input, textarea, select, label, [role="button"], [role="tab"], [role="combobox"], [role="menuitem"], [role="checkbox"], [role="switch"], [data-hl]';
-const clean = (s = "") => String(s).replace(/\s+/g, " ").replace(/(\.{3}|…)$/, "").replace(/[*:]+$/, "").trim();
+// Trailing dots or "…" don't count ("Quick Draft Plan..." is "Quick Draft Plan").
+const clean = (s = "") => String(s).replace(/\s+/g, " ").replace(/[.…]+$/, "").replace(/[*:]+$/, "").trim();
 const norm = (s) => clean(s).toLowerCase();
 
 export const splitHighlights = (line = "") => {
