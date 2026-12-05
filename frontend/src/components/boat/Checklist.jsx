@@ -61,7 +61,7 @@ const Row = ({ item, text, info, meal, onMeal, onToggle, onEdit, onDelete, emerg
       </button>
       {invite && (
         <div className="-mt-2 flex flex-wrap items-center gap-1.5 pb-3 pl-[3.25rem]" data-testid={`checklist-item-shopper-row-${item.id}`}>
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900" data-testid={`checklist-item-shopper-badge-${item.id}`}><ShoppingBasket className="h-3 w-3" />{item.shopper}, not crew</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-900" data-testid={`checklist-item-shopper-badge-${item.id}`}><ShoppingBasket className="h-3 w-3" />{item.shopper}, not crew</span>
           <button type="button" onClick={invite} className="inline-flex items-center gap-1 rounded-full border-[1.5px] border-[var(--navy)] bg-white px-2 py-0.5 text-xs font-extrabold text-[var(--navy)] hover:bg-slate-100 [transition:background-color_.15s]" data-testid={`checklist-item-invite-${item.id}`}>
             <UserPlus className="h-3 w-3" /> Invite
           </button>
