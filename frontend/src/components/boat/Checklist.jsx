@@ -101,7 +101,7 @@ export const Checklist = ({ items, labelFor, onToggle, onTickAll, onEdit, onDele
       {items.length === 0 && (
         <li className="flex items-center justify-between gap-3 p-4 text-sm font-medium text-[var(--muted)]" data-testid="checklist-empty">
           <span>{tickOnly ? "No items on this list yet." : "No items yet. Add your first task below."}</span>
-          {!tickOnly && <button type="button" className="icon-btn shrink-0 hover:text-[var(--red)]" aria-label="Delete this list" title="Delete this list"
+          {!tickOnly && onDeleteList && <button type="button" className="icon-btn shrink-0 hover:text-[var(--red)]" aria-label="Delete this list" title="Delete this list"
             onClick={onDeleteList} data-testid="delete-list-btn"><Trash2 className="h-[18px] w-[18px]" /></button>}
         </li>
       )}

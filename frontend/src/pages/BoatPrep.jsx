@@ -239,6 +239,8 @@ const CREW_HOPS = ["crewPrep", "crewRoles", "crewPrepClone", "provisions", "meal
 
 // Help > Boat Inventory Tour picked on the Model Vessel: the boat it switched to, so the tour starts once that boat loads.
 const TOUR_SWITCH = "mbp:inventory-tour-switch";
+// Lists every trip uses: no Delete list.
+const NO_DELETE = ["routeHazards", "arrivingDest", "leavingDock", "returningDock"];
 
 export default function BoatPrep({ boatId, boats }) {
   const { user } = useAuth();
@@ -827,8 +829,11 @@ export default function BoatPrep({ boatId, boats }) {
     setDialog(null);
     toast.success(ids.length === 1 ? `${resetOptions(state, templates).find((o) => o.id === ids[0])?.name} reset` : `${ids.length} lists reset`);
   };
+  // Trip Planning and the three dock / destination checklists are part of every trip, so they can't be deleted.
+  const keepList = NO_DELETE.includes(active.id);
   const askDeleteList = () => {
     if (!guard()) return;
+    if (keepList) { toast.info(`${active.name} is part of every trip, so it can't be deleted`); return; }
     if (registry.length <= 1) { toast.error("You need to keep at least one list"); return; }
     // A template list the admin has since retired is the skipper's own list now: Reset All can't bring it back.
     const retired = active.id.startsWith("tpl_") && !templateIds(templates).includes(active.id);
@@ -1562,7 +1567,7 @@ export default function BoatPrep({ boatId, boats }) {
       {listSearch && items.length > 0 && <ListSearch value={listQuery} onChange={setListQuery} shown={shown.length} total={shownByArea.length} placeholder={`Search ${active.name}`} testId="checklist-search" />}
       {(areaFilter || listQ) && shown.length === 0 ? <p className="rounded-lg border-[1.5px] border-[var(--line)] bg-white p-4 text-sm text-[var(--muted)]" data-testid="area-filter-empty">{listQ ? "No items match your search." : "No items in this area."}</p> : (
       <Checklist items={logOn ? logFolders.visible : active.id === "provisions" ? withProvShoppers(shown, provWho) : shown} depthOf={logOn ? logFolders.depthOf : undefined} folderRow={logOn ? logFolders.folderRow : undefined} labelFor={labelFor} logPhotoUrl={active.id === "shipsLog" ? weatherUrl(boats.current.boat_id, crew ? boats.current.owner_id : null) : undefined} emergency={EMERGENCY[active.id]} tickOnly={!canEditList} photos={ITEM_PHOTO_LISTS.includes(active.id) ? itemPhotos : null} areaOf={premium ? areaName : undefined} picks={CREW_ROLES.test(active.name.trim())}
-        onToggle={tapItem} onTickAll={crew || active.id === "shipsLog" || EMERGENCY[active.id] || /crew roles/i.test(active.name) ? undefined : tickAll} onDelete={askRemove} onEdit={(item) => { if (guard()) { setEditArea(item.area && areaName(item) ? item.area : ""); setEditMeal(null); setEditCook(null); if (isMealHead(items, item.id)) loadCooks(); setEditBriefing(fillDetails(item.briefing || "", boat)); setEditEventAt(active.id === "shipsLog" && loggedAt(item) ? toLocalInput(eventAt(item)) : ""); setDialog({ type: "edit", item }); } }} onDeleteList={askDeleteList}
+        onToggle={tapItem} onTickAll={crew || active.id === "shipsLog" || EMERGENCY[active.id] || /crew roles/i.test(active.name) ? undefined : tickAll} onDelete={askRemove} onEdit={(item) => { if (guard()) { setEditArea(item.area && areaName(item) ? item.area : ""); setEditMeal(null); setEditCook(null); if (isMealHead(items, item.id)) loadCooks(); setEditBriefing(fillDetails(item.briefing || "", boat)); setEditEventAt(active.id === "shipsLog" && loggedAt(item) ? toLocalInput(eventAt(item)) : ""); setDialog({ type: "edit", item }); } }} onDeleteList={keepList ? undefined : askDeleteList}
         ordering={ordering && !areaFilter && !listQ && active.id !== "shipsLog"} outline={!areaFilter && !listQ} onFlag={flag} onMove={move} onPlace={place} onPlacePath={placePath} onIndent={indent} folded={folded} onFold={setFold}
         mine={active.id === "provisions" && myShopName ? (i) => sameShopper(i.shopper, myShopName) : active.id === tripShop?.id && myShopName ? (i) => myAisleIds.has(i.id) : undefined}
         onMealPick={mealPlanOn() ? pickMeal : undefined}
@@ -1767,7 +1772,7 @@ export default function BoatPrep({ boatId, boats }) {
           {active.id === DEFAULT_TRIP && guide?.stage === "complete" && guide.archive && <ArchiveHint />}
           {!crew && isTripList(active) && !guideEarly && <ArchivedTrips trips={trips} listName={active.name} online={online} busy={trips.busy} onArchive={() => trips.askArchive(active.id, active.name)} point={archiveGo} fresh={archivedId} />}
           {isTripList(active) && !guideEarly && checks}
-          {!crew && items.length > 0 && active.id !== "shipsLog" && !EMERGENCY[active.id] && (
+          {!crew && items.length > 0 && active.id !== "shipsLog" && !EMERGENCY[active.id] && !keepList && (
             <button type="button" className="btn-ghost h-10 min-h-0 gap-1.5 self-end px-3 text-sm text-[var(--red)]" onClick={askDeleteList} data-testid="list-delete-list-btn">
               <Trash2 className="h-4 w-4" /> Delete this list
             </button>
