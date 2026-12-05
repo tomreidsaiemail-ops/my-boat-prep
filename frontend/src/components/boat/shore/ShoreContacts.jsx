@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Loader2, MapPinned, MessageCircle, Phone, Send, Trash2, UserRound } from "lucide-react";
+import { CheckCircle2, ChevronDown, Copy, Loader2, MapPinned, MessageCircle, Phone, Send, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { api, apiError } from "@/lib/api";
@@ -122,6 +122,7 @@ const InviteForm = ({ boatId, vessel, prefill, prefillName, onSent }) => {
 // Skipper's Shore Contacts panel under the crew cards: invites, the tracking switch and who is watching.
 export const ShoreContacts = ({ boat, vessel, online, shoreEmail = "", shoreName = "", onShoreEmail, onTrackingChange }) => {
   const [info, setInfo] = useState(null);
+  const [open, setOpen] = useState(false);
   const [awake, setAwake] = useState(() => localStorage.getItem(AWAKE_KEY) === "true");
   // Boat details shows the first shore contact's email when it's empty.
   const load = () => api.get(`/boats/${boat.boat_id}/shore`).then(({ data }) => {
@@ -164,13 +165,21 @@ export const ShoreContacts = ({ boat, vessel, online, shoreEmail = "", shoreName
   if (!info) return <Loader2 className="h-5 w-5 animate-spin" />;
   const t = info.tracking || {};
   const newShore = !!shoreEmail.trim() && !info.contacts.some((c) => same(c.email, shoreEmail));
+  const count = info.contacts.length;
   return (
     // Everything here saves straight away, so it never counts as unsaved changes when the Crew screen closes.
+    // Starts folded: the heading shows "None" or a green tick when there is at least one shore contact.
     <section className="flex flex-col gap-3 rounded-xl border-2 border-[var(--navy)] bg-sky-50/60 p-3" data-no-dirty data-testid="shore-contacts">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-display text-base font-extrabold"><MapPinned className="h-5 w-5" /> Shore Contacts</h3>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-9 min-w-0 items-center gap-2 text-left font-display text-base font-extrabold" data-testid="shore-contacts-toggle">
+          <MapPinned className="h-5 w-5 shrink-0" /> <span className="whitespace-nowrap">Shore Contacts</span>
+          {count ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-label={`${count} shore ${count === 1 ? "contact" : "contacts"}`} data-testid="shore-contacts-has" />
+            : <span className="text-xs font-bold text-[var(--muted)]" data-testid="shore-contacts-none">None</span>}
+          <ChevronDown className={`h-4 w-4 shrink-0 [transition:transform_.15s] ${open ? "rotate-180" : ""}`} />
+        </button>
         <Link to="/shore" className="btn-ghost min-h-9 shrink-0 gap-1.5 px-3 text-xs" data-testid="shore-monitor-link"><MapPinned className="h-4 w-4" /> Monitor my boats</Link>
       </div>
+      {open && <>
       <Switch checked={!!t.on} onChange={track} disabled={!online || (!t.on && !info.contacts.length)} testId="shore-tracking-switch" title="Share position with shore contacts"
         text="While My Boat Prep is open on a phone aboard, it sends the boat's position every 1 km, once more when the boat stops, and an hourly check-in when anchored. Turn it off at the end of the trip." />
       {!t.on && !info.contacts.length && <p className="-mt-1 text-xs font-semibold text-[var(--muted)]" data-testid="shore-tracking-need-contact">Invite a shore contact below before you share your position.</p>}
@@ -199,6 +208,7 @@ export const ShoreContacts = ({ boat, vessel, online, shoreEmail = "", shoreName
       </ul>
       {t.on && info.contacts.length > 0 && <p className="-mt-1 text-xs font-semibold text-[var(--muted)]" data-testid="shore-remove-locked-note">To remove a shore contact, untick Share position with shore contacts first.</p>}
       <InviteForm boatId={boat.boat_id} vessel={vessel || boat.vessel} prefill={newShore ? shoreEmail.trim() : ""} prefillName={newShore ? shoreName.trim() : ""} onSent={load} />
+      </>}
     </section>
   );
 };
