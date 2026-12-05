@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle2, ChevronDown, GraduationCap, HelpCircle, Package, RotateCcw, Route, Ship, Sparkles } from "lucide-react";
+import { CheckCircle2, ChevronDown, GraduationCap, HelpCircle, Package, RotateCcw, Route, Ship } from "lucide-react";
 import { LinkedText } from "@/components/boat/LinkedText";
 import { useMenuOpen } from "@/lib/glow";
 import { TRIP_GUIDE } from "@/lib/tripGuide";
@@ -14,12 +14,11 @@ const titleOf = (name) => {
 };
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-const GROUPS = [
-  { title: "Magic Features", icon: Sparkles, names: ["batch magic scan button", "magic bartender", "magic fish whisperer"] },
-];
-// Shown where they're used (Boat Inventory, trip planning, Ship's Log, settings), not in Help: Help has the Boat Inventory and Trip Planning Tours instead.
+const GROUPS = [];
+// Shown where they're used (Boat Inventory, trip planning, Ship's Log, settings, the Magic features), not in Help: Help has the Boat Inventory and Trip Planning Tours instead.
 const NOT_IN_MENU = ["how to make a zone map", "how to take your boat inventory", "zone map selection",
-  "mmn routing guidance", "planning routes and inviting crew", "ignore 300 metre warning", "ships log passage folders", "ships log", "creating crew walkthroughs"];
+  "mmn routing guidance", "planning routes and inviting crew", "ignore 300 metre warning", "ships log passage folders", "ships log", "creating crew walkthroughs",
+  "batch magic scan button", "magic bartender", "magic fish whisperer"];
 const keyOf = (name) => name.replace(PREFIX, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 // Help > the grouped cascades first (in the order above), then every other admin "Help Panel" list A-Z.
