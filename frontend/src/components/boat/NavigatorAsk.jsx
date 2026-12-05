@@ -135,9 +135,15 @@ export const NavigatorAsk = ({ boat, onChange, onWeather, items, online, locked,
   const early = !!guide && !reached(guide.stage, "filled");
   const leaveAt = departed || endStep ? undefined : boat.weather?.depart_at;
   const leaveToday = daysToGo(leaveAt) === "(today)";
+  // A fresh Quick Draft Plan names the trip "<Month> <yy> <first leg's destination>", e.g. "December 26 Tawa Bay".
+  const quickName = (first) => {
+    const at = first.depart_at ? new Date(first.depart_at) : new Date();
+    const d = Number.isNaN(at.getTime()) ? new Date() : at;
+    return `${d.toLocaleString("en", { month: "long" })} ${String(d.getFullYear()).slice(-2)} ${(first.route_dest || "").trim()}`.trim();
+  };
   const applyQuick = ([first, ...rest], fresh) => {
     if (early) guide.to("filled");
-    putLegs([first, ...rest], { ...(fresh ? { event_name: QUICK_NAME, event_at: first.depart_at } : {}), trip_draft: true });
+    putLegs([first, ...rest], { ...(fresh ? { event_name: quickName(first), event_at: first.depart_at } : {}), trip_draft: true });
     toast.success(`${fresh ? QUICK_NAME : "Draft Plan"}: ${rest.length + 1} ${rest.length ? "legs" : "leg"} ${fresh ? "added to" : "updated in"} Trip Planning`);
   };
 
