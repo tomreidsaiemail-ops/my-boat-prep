@@ -1623,8 +1623,18 @@ export default function BoatPrep({ boatId, boats }) {
       <ValidationBar show={warn === "top" && !ready} testId="top-validation-bar" />
       <ListSelector sections={dropdownSections(org, INVENTORY_LIST.id, masterSkipper ? [...hiddenLists, "welcome"] : hiddenLists, active.id)} activeColours={org.byId[active.id]?.colours} activeId={active.id} onChange={setActiveId} onCreate={openCreate} onClone={ownerOnly(askClone)} onRename={ownerOnly(askRename)} homeId={homeList.id} onSetHome={crew ? undefined : setHome} updatedIds={updatedIds} />
       {tourDone && active.id === INVENTORY_LIST.id && !crew && (
-        <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="inventory-tour-done">
-          <p>That completes the Boat Inventory tour, you are now ready to scan the rest of your boat, and be able to find anything on it! Remember when scanning boxes, folders and other containers to lay everything out, after the system gives you results, make occasional corrections to make things easier to find (like adding a manufacturer&apos;s name) it can then be safely put away knowing that you&apos;ll be able to find anything in the future. Click Done.</p>
+        <div className={`${GUIDE_BOX} flex flex-col gap-3`} data-testid="inventory-tour-done">
+          <p>That completes the Boat Inventory tour!</p>
+          <p>You are now ready to scan the rest of your boat, and be able to find anything on it!</p>
+          <div>
+            <p>Remember when scanning boxes, folders and other containers to</p>
+            <ul className="list-disc pl-5">
+              <li>lay everything out</li>
+              <li>after seeing results, make minor corrections to make things easier to find<br />(like adding a manufacturer&apos;s name)</li>
+              <li>they can be safely put away in the cupboard or locker<br />(knowing that you&apos;ll be able to find anything in the future)</li>
+            </ul>
+          </div>
+          <p>Click Done below.</p>
           <button type="button" className="btn-solid h-10 self-start px-6" onClick={() => finishTour(false)} data-testid="inventory-tour-done-btn">Done</button>
         </div>
       )}
