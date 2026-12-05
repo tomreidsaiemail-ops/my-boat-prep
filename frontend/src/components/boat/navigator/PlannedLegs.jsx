@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Moon, Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -44,9 +44,11 @@ const LegForm = ({ leg, n, end, later = 0, onSave, onDelete, onDirty }) => {
   const [l, setL] = useState(leg);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState({ depart: 0, finish: 0 });
+  const lastDepart = useRef(leg.depart_at);
   const set = (patch) => { const next = { ...l, ...patch }; setL(next); onDirty(JSON.stringify(next) !== JSON.stringify(leg)); setError(""); };
   const depart = (v) => {
-    const finish = shift(l.finish_at, moved(l.depart_at, v));
+    if (l.depart_at) lastDepart.current = l.depart_at;
+    const finish = shift(l.finish_at, moved(l.depart_at || lastDepart.current, v));
     set({ depart_at: v, ...(finish !== l.finish_at ? { finish_at: finish } : {}) });
     if (finish !== l.finish_at) setFlash((f) => ({ ...f, finish: Date.now() }));
   };

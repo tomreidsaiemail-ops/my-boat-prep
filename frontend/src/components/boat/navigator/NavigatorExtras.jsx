@@ -65,6 +65,10 @@ export const When = ({ id, label, value, onChange, warn, onLeave, action = null,
     return () => clearTimeout(t);
   }, [flash]);
   const box = `field-input w-full !text-sm ${warn ? "!border-[var(--red)] bg-red-50" : ""} ${glow ? "mbp-glow" : orange ? FLASH : ""}`;
+  // The date box reads "" while a date is half-typed, so the time set is kept and goes back on once the date is whole again.
+  const kept = useRef(time);
+  useEffect(() => { if (time) kept.current = time; }, [time]);
+  const shownTime = time || (date ? "" : kept.current);
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid={`${id}-field`}>
       <div className="flex items-center gap-2">
@@ -76,8 +80,8 @@ export const When = ({ id, label, value, onChange, warn, onLeave, action = null,
         </span>
       </div>
       <div className="grid grid-cols-[3fr_2fr] gap-2">
-        <input id={id} type="date" value={date} onChange={(e) => join(e.target.value, time)} onBlur={onLeave} aria-invalid={!!warn} aria-label={`${label}: date`} className={box} data-glow={glow || undefined} data-flash={orange || undefined} data-testid={`${id}-input`} />
-        <input type="time" value={time} disabled={!date} onChange={(e) => join(date, e.target.value)} aria-label={`${label}: time`} className={`${box} disabled:opacity-50`} data-testid={`${id}-time-input`} />
+        <input id={id} type="date" value={date} onChange={(e) => join(e.target.value, time || kept.current)} onBlur={onLeave} aria-invalid={!!warn} aria-label={`${label}: date`} className={box} data-glow={glow || undefined} data-flash={orange || undefined} data-testid={`${id}-input`} />
+        <input type="time" value={shownTime} disabled={!date} onChange={(e) => { kept.current = e.target.value; join(date, e.target.value); }} aria-label={`${label}: time`} className={`${box} disabled:opacity-50`} data-testid={`${id}-time-input`} />
       </div>
     </div>
   );
@@ -100,8 +104,11 @@ export const TripTiming = ({ weather = {}, onChange, interim, note = null, start
   // Start follows Departure until the skipper sets a different Start.
   // Moving Departure moves its Estimated Finish the same; a new day also moves every later leg by those days (all lit orange for 5 seconds).
   const [finishFlash, setFinishFlash] = useState(0);
+  // The last whole Departure, so a half-typed date (briefly "") still moves the rest by the right amount once it's whole.
+  const lastDepart = useRef(weather.depart_at);
+  useEffect(() => { if (weather.depart_at) lastDepart.current = weather.depart_at; }, [weather.depart_at]);
   const depart = (v) => {
-    const by = moved(weather.depart_at, v);
+    const by = moved(weather.depart_at || lastDepart.current, v);
     const finish = shift(weather.finish_at, by);
     const legs = weather.legs || [];
     const later = by?.days && legs.length ? legs.map((l) => shiftLeg(l, by.days)) : null;
