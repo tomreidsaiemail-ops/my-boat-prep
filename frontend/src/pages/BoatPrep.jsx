@@ -237,6 +237,8 @@ const TONIGHT_RE = /^\s*tonight'?s meal plan\s*$/i;
 const HOP_LABEL = { arrivingDest: "Arrive", returningDock: "Return" };
 const CREW_HOPS = ["crewPrep", "crewRoles", "crewPrepClone", "provisions", "mealHop"];
 
+// Help > Boat Inventory Tour picked on the Model Vessel: the boat it switched to, so the tour starts once that boat loads.
+const TOUR_SWITCH = "mbp:inventory-tour-switch";
 
 export default function BoatPrep({ boatId, boats }) {
   const { user } = useAuth();
@@ -1306,11 +1308,21 @@ export default function BoatPrep({ boatId, boats }) {
   const welcomeMenu = {
     open: () => { setActiveId("welcome"); window.scrollTo({ top: 0, behavior: "smooth" }); },
     restart: () => setRestartAsk(true),
-    tour: crew ? undefined : () => (ownCutleryPhoto(areas) ? setTourAsk(true) : makeHome("boatInventory", true, true)),
+    tour: crew ? undefined : () => (boats.current.model ? setTourModelAsk(true) : runTour()),
   };
   const [restartAsk, setRestartAsk] = useState(false);
   // Help > Boat Inventory Tour: the tour needs the sample Cutlery Drawer image, so the drawer's own photo goes first (its items stay).
   const [tourAsk, setTourAsk] = useState(false);
+  const runTour = () => (ownCutleryPhoto(areas) ? setTourAsk(true) : makeHome("boatInventory", true, true));
+  // On the Model Vessel: the tour is for scanning their own boat, so offer to switch first (the page reloads for that boat, then the tour starts).
+  const [tourModelAsk, setTourModelAsk] = useState(false);
+  const ownBoat = boats.boats.find((b) => !b.model && !b.crew);
+  const tourOnOwnBoat = () => { setTourModelAsk(false); sessionStorage.setItem(TOUR_SWITCH, ownBoat.key); boats.select(ownBoat.key); };
+  useEffect(() => {
+    if (!loaded || sessionStorage.getItem(TOUR_SWITCH) !== boats.current.key) return;
+    sessionStorage.removeItem(TOUR_SWITCH);
+    setTimeout(runTour, 300);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const dropCutleryPhoto = () => {
     mutate((s) => ({ ...s, areas: (s.areas || []).map((a) => (!a.parent_id && /^cutlery drawer$/i.test(String(a.name || "").trim()) ? withPhotos(a, areaPhotos(a).filter((p) => p.sample)) : a)) }));
     setTourAsk(false);
@@ -1757,6 +1769,11 @@ export default function BoatPrep({ boatId, boats }) {
       <ConfirmDelete item={tourAsk ? "tour" : null} onClose={() => setTourAsk(false)} onConfirm={dropCutleryPhoto} testId="inventory-tour-photo"
         title="Remove the Cutlery Drawer photo?" confirmLabel="Remove photo and start tour" cancelLabel="Cancel"
         note="The Boat Inventory Tour Magic Scans a sample Cutlery Drawer image, so the Cutlery Drawer's current photo will be removed first. Its items stay, and you can add your own photo again afterwards." />
+      <ConfirmDelete item={tourModelAsk ? "tour" : null} onClose={() => setTourModelAsk(false)} onConfirm={ownBoat ? tourOnOwnBoat : runTour} danger={false} testId="inventory-tour-model"
+        title="You're on the Model Vessel" confirmLabel={ownBoat ? `Switch to ${ownBoat.vessel || "my boat"}` : "Tour the Model Vessel"} cancelLabel="Cancel"
+        note="The Boat Inventory Tour is designed to get you going on Magic Scanning your own boat. Unlike Trip Planning, it doesn't need the Model Vessel's Ship's Log, so it can run on your boat.">
+        {ownBoat && <button type="button" onClick={() => { setTourModelAsk(false); runTour(); }} className="self-center text-sm font-bold text-[var(--navy)] underline underline-offset-2" data-testid="inventory-tour-model-stay-btn">Tour the Model Vessel anyway</button>}
+      </ConfirmDelete>
       {active.id !== "welcome" && <ActionBar zone="bottom" warn={warn === "bottom" && !ready} onReset={() => reset("bottom")} onExport={(c) => exportLists(c, "bottom")} onExcel={() => setDialog({ type: "excel" })} locked={!premium} buttons={!!user.show_list_footer} />}
       {!premium && !EMERGENCY[active.id] && <AdBanner online={online} onRemoveAds={() => askUpgrade("Removing ads")} />}
       <CreateListDialog open={dialog?.type === "list"} online={online} onConfirm={createList} onClose={() => setDialog(null)} />
