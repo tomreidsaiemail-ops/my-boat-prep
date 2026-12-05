@@ -1693,7 +1693,7 @@ export default function BoatPrep({ boatId, boats }) {
               boat={boats.current} details={boat} onWalkStars={(stars) => boats.patch(boats.current.key, { walk_stars: stars })} onBoatMaps={(maps) => boats.patch(boats.current.key, { zone_maps: maps })}
               batchRequest={batchRequest} batchHelp={batchHelp} onSyncStores={syncOn && (!crew || crewPro) ? () => openStores("syncStores") : undefined} onBatchHandled={() => setBatchRequest(false)} onSignOff={signOffWalkthrough}
               searchFocus={invFocus} onSearchDone={() => setInvFocus(null)}
-              onSearchReturn={() => { const query = invFocus?.query || ""; setInvFocus(null); setDialog({ type: "invSearch", query }); }} />
+              onSearchReturn={() => { const query = invFocus?.query || ""; const tourBack = !!invFocus?.tour; setInvFocus(null); setDialog({ type: "invSearch", query, tourBack }); }} />
           : <InventoryLocked onUpgrade={() => askUpgrade("Boat inventory")} />)
         : active.kind === BUDGET_KIND && !crew ? <BudgetList key={active.id} items={items} setItems={setItems} boat={boat} onBoatChange={updateBoat} premium={premium} online={online}
             onUpgrade={() => askUpgrade("Magic Mariner budgeting comments")} guard={guard} onDeleteList={askDeleteList} />
@@ -1780,8 +1780,8 @@ export default function BoatPrep({ boatId, boats }) {
       <TransferStartDialog open={dialog?.type === "transferStart"} vessel={boat.vessel} onStart={() => setDialog({ type: "transferWizard" })} onClose={() => setDialog(null)} />
       {dialog?.type === "transferWizard" && <TransferWizard open boat={boats.current} areas={areas} online={online} onAreasChange={(fn) => mutate((s) => ({ ...s, areas: fn(s.areas || []) }))} onFinish={finishTransfer} onClose={() => setDialog(null)} />}
       {dialog?.type === "invSearch" && <InventorySearchDialog open boat={boats.current} areas={areas} initialQuery={dialog.query || ""} onClose={() => setDialog(null)}
-        guideWords={findSample} onSearched={() => setFindStage("")}
-        onOpenItem={(areaId, itemId, query) => { setDialog(null); pickList(INVENTORY_LIST.id); setInvFocus({ areaId, itemId, query, at: Date.now() }); }} />}
+        guideWords={findSample} onSearched={() => setFindStage("")} tourBack={!!dialog.tourBack}
+        onOpenItem={(areaId, itemId, query) => { setDialog(null); pickList(INVENTORY_LIST.id); setInvFocus({ areaId, itemId, query, at: Date.now(), tour: findSample.length > 0 || !!dialog.tourBack }); }} />}
       <RequestTransferDialog open={dialog?.type === "requestTransfer"} online={online} onClose={() => setDialog(null)} />
       <NoticeDialog online={online} onOpenBoat={(id) => boats.refresh().then(() => boats.select(id))} />
       {dialog?.type === "import" && <ImportDialog names={registry.map((l) => l.name)} ctx={{ units: boat.units, currency: budgetCurrency(boat) }} onImport={importLists} onClose={() => setDialog(null)} />}

@@ -22,7 +22,8 @@ const searchAreas = (boat, areas, q) => {
 
 // Tapping a result opens its zone window with the cupboard open and the item highlighted (onOpenItem(areaId, itemId|null, query)).
 // guideWords: the new skipper guide's Fork / Bottle opener to search for; onSearched once they have searched.
-export const InventorySearchDialog = ({ open, boat, areas = [], initialQuery = "", onOpenItem, onClose, guideWords = [], onSearched }) => {
+// tourBack: back from the guide's found item ("Return to result set"), so Continue closes this window and the walkthrough carries on.
+export const InventorySearchDialog = ({ open, boat, areas = [], initialQuery = "", onOpenItem, onClose, guideWords = [], onSearched, tourBack = false }) => {
   const [query, setQuery] = useState(initialQuery);
   const q = query.trim().toLowerCase();
   const rows = searchAreas(boat, areas, q);
@@ -49,6 +50,12 @@ export const InventorySearchDialog = ({ open, boat, areas = [], initialQuery = "
             className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none" data-testid="inventory-search-dialog-input" />
           {query && <button type="button" className="icon-btn" aria-label="Clear search" onClick={() => setQuery("")} data-testid="inventory-search-dialog-clear"><X className="h-5 w-5" /></button>}
         </div>
+        {tourBack && (
+          <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="inventory-search-tour-back">
+            <p>Close the Search Boat Inventory window to continue with the Boat Inventory walkthrough</p>
+            <button type="button" className="btn-solid h-10 self-start px-6" onClick={close} data-testid="inventory-search-tour-continue-btn">Continue</button>
+          </div>
+        )}
         {q && <p className="text-sm font-bold text-[var(--muted)]" data-testid="inventory-search-dialog-count">
           {rows.length ? `${found} found in ${rows.length} ${rows.length === 1 ? "place" : "places"}` : `Nothing matches "${query.trim()}"`}</p>}
         <ul className="-mx-1 flex flex-col gap-2 overflow-y-auto px-1 pb-1" data-testid="inventory-search-dialog-results">
