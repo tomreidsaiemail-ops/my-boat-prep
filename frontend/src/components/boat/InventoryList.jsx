@@ -33,6 +33,7 @@ import { applyQr } from "@/lib/qrStock";
 import { useAuth } from "@/context/AuthContext";
 import { useFindGuide, GALLEY_TOUR, GUIDE_BOX, findWords } from "@/lib/findGuide";
 import { GALLEY } from "@/components/boat/zone/BatchZonePrompt";
+import { isGalley } from "@/components/boat/zone/BatchWalk";
 import useAdminLists from "@/hooks/useAdminLists";
 import { useFeature } from "@/lib/features";
 import { HelpDialog } from "@/components/boat/HelpMenu";
@@ -108,7 +109,7 @@ const AddArea = ({ onAdd, onBatch, batchHelp, batchGlow = false, placeholder = "
   );
 };
 
-export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, admin, online, shared, onSharedChange, boat, details, onBoatMaps, onWalkStars, linked = {}, onToggleLinked, onMoveItems, batchRequest, onBatchHandled, batchHelp, onSyncStores, onSignOff, vessel = "", loaded = true, searchFocus = null, onSearchDone, onSearchReturn }) => {
+export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, admin, online, shared, onSharedChange, boat, details, onBoatMaps, onWalkStars, linked = {}, onToggleLinked, onMoveItems, batchRequest, onBatchHandled, batchHelp, onSyncStores, onSignOff, vessel = "", loaded = true, searchFocus = null, onSearchDone, onSearchReturn, onTourDone }) => {
   const [dialog, setDialog] = useState(null);
   const [query, setQuery] = useState("");
   const [scanning, setScanning] = useState(null);
@@ -496,6 +497,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
   // Opening a zone folds every other zone.
   const toggleFold = (k) => setFoldList(isFolded(k) ? allZoneKeys().filter((x) => x !== k) : [...folds, k]);
   const applyBatch = (list) => {
+    const walked = batchWalk && isGalley(batchZone);
     const toItems = (items) => items.map((i) => ({ id: newId(), name: i.name, qty: i.qty }));
     const tag = batchZone ? { zone: { label: batchZone.label, colour: batchZone.colour } } : {};
     const pool = batchZone ? zoneTops(batchZone.colour) : tops;
@@ -521,6 +523,7 @@ export const InventoryList = ({ areas, onChange, readOnly, crewFood = false, adm
     const added = list.length - old.length;
     const parts = [added && `${added} ${added === 1 ? "cupboard" : "cupboards"} added`, filled && `${filled} filled`, merged && `${merged} added to`, replaced && `${replaced} replaced`].filter(Boolean).join(", ");
     toast.success(`${parts} with ${count} ${count === 1 ? "item" : "items"}`);
+    if (walked) onTourDone?.();
   };
   const renameArea = (name, where, comment, photos) => {
     const { area } = dialog;

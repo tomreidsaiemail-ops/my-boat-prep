@@ -73,7 +73,7 @@ import { FirstDetailsDialog } from "@/components/boat/welcome/FirstDetailsDialog
 import { glow } from "@/lib/glow";
 import { identityFull } from "@/components/boat/zone/CreateOverviewButton";
 import { InventorySearchDialog } from "@/components/boat/InventorySearchDialog";
-import { findWords, ownCutleryPhoto, startGalleyTour, useFindGuide } from "@/lib/findGuide";
+import { findWords, GUIDE_BOX, ownCutleryPhoto, startGalleyTour, useFindGuide } from "@/lib/findGuide";
 import { areaPhotos, withPhotos } from "@/components/boat/inventory/CupboardPhoto";
 import { TransferStartDialog } from "@/components/boat/transfer/TransferStartDialog";
 import { TransferWizard } from "@/components/boat/transfer/TransferWizard";
@@ -1323,6 +1323,14 @@ export default function BoatPrep({ boatId, boats }) {
     sessionStorage.removeItem(TOUR_SWITCH);
     setTimeout(runTour, 300);
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The tour's last step (Done on the Galley batch review): a closing note under the list picker until its Done is pressed.
+  const tourDoneKey = `mbp_tour_done:${user.user_id}`;
+  const [tourDone, setTourDone] = useState(() => localStorage.getItem(tourDoneKey) === "1");
+  const finishTour = (on) => {
+    if (on) localStorage.setItem(tourDoneKey, "1"); else localStorage.removeItem(tourDoneKey);
+    setTourDone(on);
+    if (on) setTimeout(() => document.querySelector('[data-testid="inventory-tour-done"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 400);
+  };
   const dropCutleryPhoto = () => {
     mutate((s) => ({ ...s, areas: (s.areas || []).map((a) => (!a.parent_id && /^cutlery drawer$/i.test(String(a.name || "").trim()) ? withPhotos(a, areaPhotos(a).filter((p) => p.sample)) : a)) }));
     setTourAsk(false);
@@ -1614,6 +1622,12 @@ export default function BoatPrep({ boatId, boats }) {
       {/* Reset and Export live at the bottom; the "still loading" warning stays up here where the skipper is. */}
       <ValidationBar show={warn === "top" && !ready} testId="top-validation-bar" />
       <ListSelector sections={dropdownSections(org, INVENTORY_LIST.id, masterSkipper ? [...hiddenLists, "welcome"] : hiddenLists, active.id)} activeColours={org.byId[active.id]?.colours} activeId={active.id} onChange={setActiveId} onCreate={openCreate} onClone={ownerOnly(askClone)} onRename={ownerOnly(askRename)} homeId={homeList.id} onSetHome={crew ? undefined : setHome} updatedIds={updatedIds} />
+      {tourDone && active.id === INVENTORY_LIST.id && !crew && (
+        <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="inventory-tour-done">
+          <p>That completes the Boat Inventory tour, you are now ready to scan the rest of your boat, and be able to find anything on it! Remember when scanning boxes, folders and other containers to lay everything out, after the system gives you results, make occasional corrections to make things easier to find (like adding a manufacturer&apos;s name) it can then be safely put away knowing that you&apos;ll be able to find anything in the future. Click Done.</p>
+          <button type="button" className="btn-solid h-10 self-start px-6" onClick={() => finishTour(false)} data-testid="inventory-tour-done-btn">Done</button>
+        </div>
+      )}
       {EMERGENCY[active.id] && !distressDone[active.id] && (shoreAlert.canRaise(active.id) || distress.canSend(active.id) || distressSms.canSend(active.id)) && (
         <DistressConfirm kind={active.id} onIgnore={() => setDistressDone((d) => ({ ...d, [active.id]: true }))}
           onConfirm={() => { shoreAlert.raise(active.id); distress.opened(active.id); distressSms.opened(active.id); setDistressDone((d) => ({ ...d, [active.id]: true })); }} />
@@ -1698,7 +1712,7 @@ export default function BoatPrep({ boatId, boats }) {
         : MEDIA_KINDS.includes(active.kind) ? <MediaList key={active.id} list={active} own={!crew} online={online} ordering={ordering} onOrderingChange={setOrdering} onDeleteList={askDeleteList}
             store={ownMediaStore(items, online, (fn) => guard() && setItems(fn))} />
         : active.isInventory ? (premium || crewPro
-          ? <InventoryList areas={areas} vessel={boat.vessel} loaded={loaded} readOnly={crew} crewFood={crew} admin={!!user.is_admin && !crew} online={online} shared={inventoryShared.shared} onSharedChange={inventoryShared.update}
+          ? <InventoryList areas={areas} onTourDone={crew ? undefined : () => finishTour(true)} vessel={boat.vessel} loaded={loaded} readOnly={crew} crewFood={crew} admin={!!user.is_admin && !crew} online={online} shared={inventoryShared.shared} onSharedChange={inventoryShared.update}
               onChange={(fn) => mutate((s) => ({ ...s, areas: fn(s.areas || []) }))}
               linked={linked} onMoveItems={(plan) => guard() && mutate((s) => applyMove(s, plan))}
               onToggleLinked={(l) => guard() && mutate((s) => ({ ...s, data: { ...s.data, [l.listId]: s.data[l.listId].map((i) => (i.id === l.item.id ? { ...i, checked: !i.checked } : i)) } }))}
