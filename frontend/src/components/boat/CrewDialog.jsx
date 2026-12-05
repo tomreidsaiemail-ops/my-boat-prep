@@ -7,7 +7,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Checkbox } from "@/components/ui/checkbox";
 import { CrewAvatar } from "@/components/boat/register/CrewPhoto";
 import { api, apiError } from "@/lib/api";
-import { PhotoPicker } from "@/components/boat/PhotoPicker";
 import { InviteCrewDialog } from "@/components/boat/InviteCrewDialog";
 import { WalkStopsPicker } from "@/components/boat/crew/WalkStopsPicker";
 import { CharterDialog } from "@/components/boat/charter/CharterDialog";
@@ -66,7 +65,7 @@ const Row = ({ title, sub, bubbles, rsvp, after, badge, onRemove, onEdit, label,
   </li>
 );
 
-export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onPhoto, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "" }) => {
+export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "" }) => {
   const [info, setInfo] = useState({ crew: [], invites: [], role_options: [], voyage_notes: "" });
   const [loaded, setLoaded] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -144,7 +143,7 @@ export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGr
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[90vh] max-w-md flex-col overflow-y-auto rounded-lg border-2 border-[var(--navy)]" data-testid="crew-dialog">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl font-extrabold">{name}: photo and crew</DialogTitle>
+          <DialogTitle className="font-display text-xl font-extrabold">{name}: crew</DialogTitle>
           <DialogDescription className="text-left text-sm">Crew see this boat on their own phones and can tick items. Only you can change anything else.</DialogDescription>
         </DialogHeader>
         {trip && (
@@ -152,7 +151,7 @@ export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGr
             <span className="field-label">Event or trip name</span> <b className="text-sm">{trip.name}</b>
           </p>
         )}
-        <PhotoPicker boat={boat} online={online} onChanged={onPhoto} extra={<RoutesCrewHelp online={online} />} />
+        <div className="flex"><RoutesCrewHelp online={online} /></div>
         {trip && onSingleHand && noCrew && (
           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border-[1.5px] border-[var(--line)] px-3 py-2 text-sm font-bold" data-autosave data-testid="crew-single-hand">
             <Checkbox checked={trip.single} onCheckedChange={(v) => onSingleHand(!!v)} className="h-5 w-5" data-testid="crew-single-hand-checkbox" />

@@ -504,9 +504,9 @@ BOAT_TYPES_ADMIN = [
 ]
 
 ROUTES_CREW_HELP = [
-    ("Admin - Help Panel - Planning Routes and Inviting Crew", "Shown in the Help menu and under Add photo on the photo and crew page.", [
+    ("Admin - Help Panel - Planning Routes and Inviting Crew", "Shown in the Help menu and at the top of the crew page.", [
         "When planning a trip put the tentative details in Route Planning.",
-        "Also go into the photo and crew page, and go into the Crew Registration.",
+        "Also go into the crew page, and go into the Crew Registration.",
         "Choose Bulk Quick Reg. This will get them all registered without actually involving the crew. At least not yet.",
         "You can then invite them by email, QR code or WhatsApp.",
         "This is the way to go if you have just one trip planned.",

@@ -96,7 +96,8 @@ const UnitToggle = ({ value, onChange }) => (
 );
 
 // setup: Boat Inventory Set Up ({ status: start | continue | done, onOpen }), yellow until it's complete.
-export const AdditionalDetailsDialog = ({ open, boat, onChange, onClose, returnFocus, onMakeKit, onMaintSetup, maintDone, setup }) => {
+// photo: the boat photo picker, shown after the pets.
+export const AdditionalDetailsDialog = ({ open, boat, onChange, onClose, returnFocus, onMakeKit, onMaintSetup, maintDone, setup, photo = null }) => {
   const { pob, children, adults } = crewSplit(boat);
   const unit = boat.units === "ft" ? "ft" : "m";
   const setPob = (n) => { onChange("pob", n); if ((boat.children || 0) >= n) onChange("children", n - 1); };
@@ -202,6 +203,12 @@ export const AdditionalDetailsDialog = ({ open, boat, onChange, onClose, returnF
           <WeightPanel boat={boat} onChange={onChange} />
           <IntField id="trip-days" label="Trip duration (days)" value={boat.trip_days || ""} min={0} max={365} placeholder="Optional" onChange={(n) => onChange("trip_days", n)} />
           <PetsSection pets={boat.pets || []} units={unit} onChange={(p) => onChange("pets", p)} onMakeKit={onMakeKit && (async () => { if (await onMakeKit()) onClose(); })} />
+          {photo && (
+            <div className="col-span-2 flex flex-col gap-1" data-testid="additional-details-photo">
+              <span className="field-label">Boat photo</span>
+              {photo}
+            </div>
+          )}
         </div>
         <button type="button" className="btn-solid h-11 justify-center" onClick={onClose} data-testid="additional-details-done-btn">Done</button>
       </DialogContent>

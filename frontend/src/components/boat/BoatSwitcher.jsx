@@ -124,7 +124,7 @@ export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInvit
         </SelectContent>
       </Select>
       {!cur.crew && (
-        <button type="button" className={BTN} onClick={() => setCrewOpen(true)} title="Photo and crew" aria-label="Photo and crew" data-testid="boat-crew-btn"><Users className="h-5 w-5" /></button>
+        <button type="button" className={BTN} onClick={() => setCrewOpen(true)} title="Crew" aria-label="Crew" data-testid="boat-crew-btn"><Users className="h-5 w-5" /></button>
       )}
       <button type="button" className={BTN} onClick={() => (premium ? setAdding(true) : onUpgrade())} title="Add a boat" aria-label="Add a boat" data-testid="add-boat-btn"><Plus className="h-5 w-5" strokeWidth={3} /></button>
       {canRemove && (
@@ -147,7 +147,7 @@ export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInvit
         return (
         <CrewDialog open={crewOpen} boat={cur} details={state?.boat} name={currentName} areas={state?.areas || []} onWalkSkip={(skip) => boats.patch(cur.key, { walk_skip: skip })} onMaps={(maps) => boats.patch(cur.key, { zone_maps: maps })} onAddAreas={onAddAreas} onCharterChange={() => boats.refresh()} plan={routeNotes(state.boat)} trips={trips} roleGroups={roleGroups(state)} briefings={roleBriefings(state)} shopRows={tripShopRows(state)} weightBoat={state?.boat} shoreEmail={state?.boat?.shore_email || ""} shoreName={state?.boat?.shore_name || ""} onShoreEmail={onShoreEmail} onSaveBriefing={onSaveBriefing} knownRole={knownRole} startInvite={startInvite} online={online} premium={premium} onUpgrade={onInviteUpgrade}
           trip={trip} onSingleHand={onSingleHand && tid ? (v) => onSingleHand(tid, v) : undefined}
-          onPhoto={(v) => boats.patch(cur.key, { photo_v: v })} onClose={() => { setCrewOpen(false); setStartInvite(false); setCrewTrip(""); }} />
+          onClose={() => { setCrewOpen(false); setStartInvite(false); setCrewTrip(""); }} />
         );
       })()}
       <AlertDialog open={deleting} onOpenChange={(o) => !o && setDeleting(false)}>

@@ -63,7 +63,7 @@ const Summary = ({ boat, onExpand, tone }) => (
 const skipperPhoneError = (v) => (/^todo$/i.test((v || "").trim()) ? "" : phoneError(v));
 
 // collapsed: the Fish Whisperer QR launch folds the details away.
-export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Boat Inventory", onTrip, onSearch, onFish, onBartender, admin, speak, onMakeKit, onDetailsClosed, onMaintSetup, maintDone, zone, tone, findHint = "", collapsed = false }) => {
+export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Boat Inventory", onTrip, onSearch, onFish, onBartender, admin, speak, onMakeKit, onDetailsClosed, onMaintSetup, maintDone, zone, tone, findHint = "", collapsed = false, photo = null }) => {
   const complete = !!(boat.vessel.trim() && boat.callsign.trim() && boat.skipper.trim() && EMAIL_RE.test((boat.log_email || "").trim()));
   const [open, setOpen] = useState(!complete && !collapsed);
   useEffect(() => { if (collapsed) setOpen(false); }, [collapsed]);
@@ -104,7 +104,7 @@ export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Bo
   const setup = zone && { status: !zone.hasMap ? "start" : zone.cupboards ? "done" : "continue", onOpen: () => { setMore(false); setupOpen(); } };
   const dialog = <>
     <AdditionalDetailsDialog open={more} boat={boat} onChange={onChange} onClose={closeMore} returnFocus={moreRef} onMakeKit={onMakeKit}
-      onMaintSetup={onMaintSetup && (() => { setMore(false); onMaintSetup(); })} maintDone={maintDone} setup={setup} />
+      onMaintSetup={onMaintSetup && (() => { setMore(false); onMaintSetup(); })} maintDone={maintDone} setup={setup} photo={photo} />
     <ConfirmDelete item={ask ? [1] : null} danger={false} title="Set up Boat Inventory?" confirmLabel="Set up Boat Inventory" cancelLabel="Not now" testId="zone-map-ask"
       note={`Your boat doesn't have a zone map yet. The Boat Inventory Set Up finds a schematic of a ${[boat.make, boat.model].filter(Boolean).join(" ")} and gives each zone its usual cupboards.`}
       onConfirm={() => { creating.current = true; setAsk(false); setupOpen(); }}
