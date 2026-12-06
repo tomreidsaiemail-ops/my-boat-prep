@@ -46,6 +46,8 @@ const showBoats = async () => {
   }
   closeMenu("boats");
 };
+// A yellow ring round MAYDAY and PAN-PAN for 5 seconds; the red and orange buttons keep their colours.
+const showDistress = () => { window.scrollTo({ top: 0, behavior: "smooth" }); return glow("distress-call-buttons", 5000, "mbp-ring"); };
 const showHome = () => Promise.all([glow("boat-details-home-btn", 5000), glow("set-home-list-btn", 5000)]);
 const showCross = (pulse) => { const done = previewList("Boat Inventory", 5000, pulse === true); setTimeout(() => { glow("list-selector-preview", 4950); glow("set-home-list-btn", 4950); }, 50); return done; };
 
@@ -96,7 +98,8 @@ export const WelcomeHelp = ({ welcomeHome, homeName = "Boat Inventory", ack, onA
           {mayday && <><span data-testid="welcome-mayday-line">Prefilled MAYDAY script with GPS</span>
             {mayday.ready
               ? <span className="ml-1 inline-flex items-center gap-1 rounded border border-emerald-600 bg-emerald-50 px-1.5 align-baseline text-sm font-bold text-emerald-800" data-testid="welcome-mayday-done"><CheckCircle2 className="h-4 w-4" />MAYDAY set up</span>
-              : <ShowMe onClick={mayday.onSetup} testId="welcome-mayday-setup-btn">Help me set that up</ShowMe>}<br /></>}
+              : <ShowMe onClick={mayday.onSetup} testId="welcome-mayday-setup-btn">Help me set that up</ShowMe>}<br />
+            {mayday.ready && <><span data-testid="welcome-mayday-call-line">Make MAYDAY or PAN-PAN call by clicking at the top.</span><ShowMe onClick={showDistress} testId="welcome-show-distress-btn" /><br /></>}</>}
           Register and invite crew<ShowMe onClick={() => { setHomeOpen(false); glow("boat-crew-btn", 5000); }} testId="welcome-show-crew-btn" /><br />
           Register and invite your crew by cutting and pasting from your crew spreadsheet, or simply typing in a list of names and emails.<br />
           Take the Model Vessel tutorial<br />
