@@ -801,7 +801,7 @@ async def create_indexes():
     await sync_rows_once()
     from ownership import seed_transfer_list
     await seed_transfer_list()
-    from welcome import drop_backup_lines, refresh_crew_bullets, refresh_find_bullets, refresh_lend_bullets, refresh_racer_bullets, refresh_sell_bullets, refresh_trip_bullets, seed_welcome
+    from welcome import drop_backup_lines, refresh_crew_bullets, move_provision_after_trip, refresh_find_bullets, refresh_lend_bullets, refresh_provision_bullets, refresh_racer_bullets, refresh_sell_bullets, refresh_trip_bullets, seed_welcome
     await seed_welcome()
     await drop_backup_lines()
     await refresh_find_bullets()
@@ -810,6 +810,8 @@ async def create_indexes():
     await refresh_racer_bullets()
     await refresh_sell_bullets()
     await refresh_lend_bullets()
+    await refresh_provision_bullets()
+    await move_provision_after_trip()
     from list_order import reorder_trip_planning_once, rename_trip_planning_once, rename_trip_archives_once
     await reorder_trip_planning_once()
     await rename_trip_planning_once()

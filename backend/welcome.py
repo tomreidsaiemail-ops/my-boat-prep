@@ -33,28 +33,28 @@ LINES = """1. I would like to be able to find anything on my boat easily and qui
 **Shareable crew details:** Send rough plans, provisioning lists, and checklists to your crew alongside your preferred weather and routing tools.
 **Track essentials & logs:** Monitor fuel, water, and LPG levels, and automatically record everything into a single, collapsed summary line in your ship's log.
 **Live shore tracking:** Share a live map so a shore contact always knows your location.
-4. I'm a racer interested in boat weight, maintenance schedules, and crew safety.
+4. I'm interested in Trip Provisioning.
+**Delegate shopping:** Assign provisioning tasks to crew so you aren't always doing—or paying for—all the shopping yourself.
+**Customizable meal plans:** Start with built-in meal ideas and easily add, edit, or remove your own.
+**Smart shopping lists:** Auto-generate a list based on your meal plan, crew size, and current onboard inventory to prevent duplicate buys.
+**Onboard cocktail ideas:** Discover what cocktails you can mix using what's already on board.
+5. I'm a racer interested in boat weight, maintenance schedules, and crew safety.
 **Auto-loaded rigging inventory:** Pre-populate your deck rigging based on your boat's make, model, and year—with full freedom to add, rename, or remove modified components.
 **Maintenance & ship's log:** Set reminders for upcoming inspections and automatically record engine, electrical, and rigging service history in your ship's log.
 **Weight tracking:** View the combined weight of everything on board alongside estimated crew weights.
 **Quick committee sign-on:** Email critical crew details directly to the committee boat for emergency readiness.
-5. I want to maximize my boat's resale value.
+6. I want to maximize my boat's resale value.
 **Showcase your inventory:** Easily display everything included with the boat.
 **Verify maintenance:** Attach complete engine, electrical, and rigging service histories to build buyer trust.
 **Pre-sale checklist:** Follow a step-by-step checklist of everything to cover before listing.
 **Private ownership transfer:** Hand over the boat's profile to the new owner while automatically redacting logs and excluding your personal trips and crew details.
-6. I would like to lend my boat out.
+7. I would like to lend my boat out.
 **Easy onboarding:** Give your temporary skipper full access to your **myboatprep** inventory so they can find anything on board.
 **Selective log syncing:** Choose which ship's logs and to-do items to keep when the boat is returned.
 **Protected master copy:** Prevent changes to your original boat profile while easily comparing the boat's condition before and after the trip.
-7. I'm into fishing and would like to know what I've caught, and what the local rules and regs are.
+8. I'm into fishing and would like to know what I've caught, and what the local rules and regs are.
 I'd like to share photos of my fish with how much it weighs to my friends.
-I'd like to record where I caught something
-8. I'm interested in Trip Provisioning.
-I'd like to delegate shopping to other crew so I don't have to always shop and pay for it myself.
-I'd like some default meal plans, I'd like to get some common meal ideas with the app, and I'd like to be able to delete and add to those with my own.
-Please take what's on board, what my 5 day meal plan is, how many of us there are, and produce a shopping list so we get what we need to do the meals and not double.
-I'd like to know what cocktails I can mix from what is on board""".split("\n")
+I'd like to record where I caught something""".split("\n")
 
 
 def topic(question: str) -> str:
@@ -328,3 +328,41 @@ async def refresh_sell_bullets():
 
 async def refresh_lend_bullets():
     await _replace_question("welcome_lend_bullets_v1", "lend", title=True)
+
+
+async def refresh_provision_bullets():
+    await _replace_question("welcome_provision_bullets_v1", "provision", title=True)
+
+
+def _renumber(labels: list) -> list:
+    out, n = [], 0
+    for t in labels:
+        q, note = re.match(r"^\d+\.\s+(.+)$", t), re.match(r"^\d+\.(\d+)\s+(.+)$", t)
+        if q:
+            n += 1
+            out.append(f"{n}. {q.group(1)}")
+        else:
+            out.append(f"{n}.{note.group(1)} {note.group(2)}" if note else t)
+    return out
+
+
+async def move_provision_after_trip():
+    """Once (here and in production): the Trip Provisioning question moves to just after the trip plan question, and the questions are renumbered."""
+    if await db.migrations.find_one({"_id": "welcome_move_provision_v1"}):
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    q = {"custom": True, "name": {"$regex": rf"^\s*{re.escape(LIST_NAME)}\s*$", "$options": "i"}}
+    doc = await db.list_templates.find_one(q, {"_id": 0, "items": 1})
+    items = (doc or {}).get("items") or []
+    labels = [str(i.get("label") or "").strip() for i in items]
+    p, t = _question_at(labels, "provision"), _question_at(labels, "trip")
+    moved = p >= 0 and t >= 0 and p != _question_end(labels, t)
+    if moved:
+        block = items[p:_question_end(labels, p)]
+        rest = [i for i in items if i not in block]
+        rl = [str(i.get("label") or "").strip() for i in rest]
+        at = _question_end(rl, _question_at(rl, "trip"))
+        items = [*rest[:at], *block, *rest[at:]]
+        items = [{**i, "label": lab} for i, lab in zip(items, _renumber([str(i.get("label") or "").strip() for i in items]))]
+        await db.list_templates.update_one(q, {"$set": {"items": items, "updated_at": now, "updated_by": "system"}})
+    await db.migrations.insert_one({"_id": "welcome_move_provision_v1", "at": now, "moved": moved})
