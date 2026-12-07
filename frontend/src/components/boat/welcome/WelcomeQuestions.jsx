@@ -21,32 +21,54 @@ const TourDive = ({ tour, onDive, testId }) => (
   </>
 );
 // "I am interested" in finding things: what happens after Welcome, or skip the rest of Welcome and go straight to Boat Inventory.
-const FindNoteDialog = ({ open, onContinue, onDive, tour }) => (
-  <Dialog open={open} onOpenChange={(o) => { if (!o) onContinue(); }}>
-    <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" guard={false} data-testid="welcome-find-note">
-      <DialogHeader>
-        <DialogTitle className="font-display text-lg font-extrabold text-[var(--navy)]">Finding things on your boat</DialogTitle>
-        <DialogDescription className="text-sm text-[var(--ink)]">At the end of Welcome, My Boat Prep will</DialogDescription>
-      </DialogHeader>
-      <Bullets testId="welcome-find-note-steps" items={["open Boat Inventory, and set it \"Home\"", "guide you through a magic scan", "help you find what you scanned"]} />
-      <button type="button" className="btn-solid h-11 justify-center" onClick={onContinue} data-testid="welcome-find-note-continue-btn">Continue with Welcome...</button>
-      <hr className="border-[var(--line)]" />
-      <p className="text-sm font-bold">I know how to</p>
-      <Bullets testId="welcome-find-note-know" items={["get to the Welcome panel from the Help", "select the Welcome panel, and make it home."]} />
-      <p className="text-sm font-bold">I would like to dive straight into Boat Inventory and be guided through Magic Scanning.</p>
-      <hr className="border-[var(--line)]" />
-      <p className="text-sm font-bold">Note Boat Inventory set up will ask you for</p>
-      <Bullets testId="welcome-find-note-setup" items={["Boat type, Make, Model and year of manufacture", "Give you a blank schematic that you can replace later",
-        "Guide you through, opening the Galley zone and magic scanning a cutlery drawer with a sample cutlery drawer image that you can also replace later", "Help you find what you scanned"]} />
-      <hr className="border-[var(--line)]" />
-      <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="welcome-find-note-dive">
-        {tour && <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-tour">Help me get started with that Cutlery Drawer example <Check className="h-5 w-5 shrink-0 text-emerald-600" strokeWidth={3} /></p>}
-        <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-dive-text"><Home className="h-4 w-4 shrink-0" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4 shrink-0" /></p>
-        <button type="button" className="btn-solid h-10 self-start px-6" onClick={onDive} data-testid="welcome-find-note-dive-btn">Continue...</button>
-      </div>
-    </DialogContent>
-  </Dialog>
-);
+// The dive choice glows orange with its own Continue; that folds the top into "Continuing to Boat Inventory" and shows the set-up note and the way in.
+const FindNoteDialog = ({ open, onContinue, onDive, tour }) => {
+  const [diving, setDiving] = useState(false);
+  const [peek, setPeek] = useState(false);
+  useEffect(() => { if (open) { setDiving(false); setPeek(false); } }, [open]);
+  const top = !diving || peek;
+  const dive = "I would like to dive straight into Boat Inventory and be guided through Magic Scanning.";
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onContinue(); }}>
+      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" guard={false} data-testid="welcome-find-note">
+        <DialogHeader>
+          <DialogTitle className="font-display text-lg font-extrabold text-[var(--navy)]">Finding things on your boat</DialogTitle>
+        </DialogHeader>
+        {diving && (
+          <button type="button" onClick={() => setPeek((v) => !v)} aria-expanded={peek} className="flex items-center gap-2 rounded-md bg-[var(--panel)] px-3 py-2 text-left text-sm font-extrabold text-[var(--navy)]" data-testid="welcome-find-note-diving-toggle">
+            <span className="flex-1">Continuing to Boat Inventory</span><ChevronDown className={`h-4 w-4 shrink-0 [transition:transform_.15s] ${peek ? "rotate-180" : ""}`} />
+          </button>
+        )}
+        <DialogDescription className={top ? "text-sm text-[var(--ink)]" : "sr-only"}>At the end of Welcome, My Boat Prep will</DialogDescription>
+        {top && <>
+          <Bullets testId="welcome-find-note-steps" items={["open Boat Inventory, and set it \"Home\"", "guide you through a magic scan", "help you find what you scanned"]} />
+          <button type="button" className="btn-solid h-11 justify-center" onClick={onContinue} data-testid="welcome-find-note-continue-btn">Continue with Welcome...</button>
+          <hr className="border-[var(--line)]" />
+          <p className="text-sm font-bold">I know how to</p>
+          <Bullets testId="welcome-find-note-know" items={["get to the Welcome panel from the Help", "select the Welcome panel, and make it home."]} />
+          {diving ? <p className="text-sm font-bold" data-testid="welcome-find-note-dive-line">{dive}</p> : (
+            <div className="flex flex-col gap-2 rounded-md border-2 border-orange-400 bg-orange-100 p-3 text-sm" data-testid="welcome-find-note-dive-choice">
+              <p className="font-bold">{dive}</p>
+              <button type="button" className="btn-solid h-10 self-start px-6" onClick={() => setDiving(true)} data-testid="welcome-find-note-dive-continue-btn">Continue</button>
+            </div>
+          )}
+        </>}
+        {diving && <>
+          <hr className="border-[var(--line)]" />
+          <p className="text-sm font-bold">Note Boat Inventory set up will ask you for</p>
+          <Bullets testId="welcome-find-note-setup" items={["Boat type, Make, Model and year of manufacture", "Give you a blank schematic that you can replace later",
+            "Guide you through, opening the Galley zone and magic scanning a cutlery drawer with a sample cutlery drawer image that you can also replace later", "Help you find what you scanned"]} />
+          <hr className="border-[var(--line)]" />
+          <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="welcome-find-note-dive">
+            {tour && <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-tour">Help me get started with that Cutlery Drawer example <Check className="h-5 w-5 shrink-0 text-emerald-600" strokeWidth={3} /></p>}
+            <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-dive-text"><Home className="h-4 w-4 shrink-0" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4 shrink-0" /></p>
+            <button type="button" className="btn-solid h-10 self-start px-6" onClick={onDive} data-testid="welcome-find-note-dive-btn">Continue...</button>
+          </div>
+        </>}
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 const MV = "Admin - Model Vessel - ";
 // What an "I am interested" answer recommends: Model Vessel tutorials, and a home list if none is recommended yet.
