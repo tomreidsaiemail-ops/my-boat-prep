@@ -52,12 +52,16 @@ const MV = "Admin - Model Vessel - ";
 // What an "I am interested" answer recommends: Model Vessel tutorials, and a home list if none is recommended yet.
 const RECOMMEND = {
   find: { tutorials: ["Basic Introduction Walkthrough", "Magic Scanning", "Batch Magic Scanning"], home: ["boatInventory", "Boat Inventory"] },
-  crew: { tutorials: ["Crew Safety Briefings", "Crew Registration and Invites"], home: ["routeHazards", "Trip Planning"] },
-  trip: { tutorials: ["Crew Safety Briefings", "Crew Registration and Invites"], home: ["routeHazards", "Trip Planning"] },
+  crew: { tutorials: ["Crew Registration and Invites"], home: ["routeHazards", "Trip Planning"] },
+  trip: { tutorials: ["Crew Registration and Invites"], home: ["routeHazards", "Trip Planning"] },
 };
-export const recommendations = (questions, answers) => {
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// have: the Model Vessel tutorial titles that exist (from Help > Model Vessel); only those are recommended once they've loaded.
+export const recommendations = (questions, answers, have = []) => {
   const yes = questions.filter((q) => answers[q.key] === "yes" && RECOMMEND[q.key]).map((q) => RECOMMEND[q.key]);
-  return { tutorials: [...new Set(yes.flatMap((r) => r.tutorials))], home: yes[0]?.home || null };
+  const real = new Set(have.map(slug));
+  const tutorials = [...new Set(yes.flatMap((r) => r.tutorials))].filter((t) => !real.size || real.has(slug(t)));
+  return { tutorials, home: yes[0]?.home || null };
 };
 
 const Choice = ({ on, label, onPick, testId, hint = false }) => (
@@ -130,10 +134,10 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour })
 };
 
 // The questions one at a time (the next shows once this one is answered), then what we recommend.
-export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial, tour = false, onTripGuide }) => {
+export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial, tour = false, onTripGuide, have = [] }) => {
   const next = questions.findIndex((q) => !answers[q.key]);
   const shown = next < 0 ? questions : questions.slice(0, next + 1);
-  const rec = recommendations(questions, answers);
+  const rec = recommendations(questions, answers, have);
   // Interested in finding things: the tutorials are just named for later, and Boat Inventory opens with the yellow Cutlery Drawer tour.
   const find = rec.home?.[0] === "boatInventory";
   const [findNote, setFindNote] = useState(null);
@@ -149,7 +153,8 @@ export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeH
         <div className="flex flex-col gap-2 rounded-md border-[1.5px] border-emerald-600 bg-white p-3" data-testid="welcome-recommend">
           <p className="text-sm font-extrabold uppercase tracking-wide">Recommended for you</p>
           {rec.tutorials.length > 0 && (find ? <>
-            <p className="text-sm">Model Vessel tutorials to take later</p>
+            <p className="text-sm" data-testid="welcome-recommend-later">Model Vessel tutorials to take later
+              <ShowMe onClick={() => showTutorial(`app-menu-help-model-wizard-${slug(rec.tutorials[0])}`)} testId="welcome-show-later-tutorials-btn" /></p>
             <ul className="list-disc pl-5 text-sm font-bold" data-testid="welcome-recommend-tutorials">{rec.tutorials.map((t) => (
               <li key={t} title={MV + t} data-testid={`welcome-tutorial-${t.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>{t}</li>
             ))}</ul>

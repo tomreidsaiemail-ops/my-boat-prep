@@ -1809,7 +1809,7 @@ export default function BoatPrep({ boatId, boats }) {
             mayday={crew ? undefined : { ready: radioReady, onSetup: () => setMaydaySetup(true) }}
             onMakeHome={crew ? () => toast.info("Only the skipper can change the home list") : makeHome}
             tour={!crew && !ownCutleryPhoto(areas)}
-            onTutorial={launchTutorial}
+            onTutorial={launchTutorial} tutorials={wizards.map((w) => w.title)}
             onTripGuide={crew ? undefined : () => startWalkthrough(TRIP_GUIDE)}
             onSwitchModel={boats.boats.some((b) => b.model) && !boats.current.model ? () => boats.select(boats.boats.find((b) => b.model).key) : undefined} />}
           {active.id !== "welcome" && !isTripList(active) && checks}
