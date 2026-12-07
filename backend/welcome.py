@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api")
 LIST_NAME = "Admin - Welcome Screen"
 FORCE = re.compile(r"^\s*force welcome screen visit\s*,\s*(\d{1,6})\s*$", re.I)
 TOPICS = (("find", r"find anything"), ("crew", r"crew to be better"), ("trip", r"draft a plan"), ("racer", r"racer"),
-          ("sell", r"sell my boat"), ("lend", r"lend my boat"), ("fish", r"fishing"), ("provision", r"provisioning"))
+          ("sell", r"sell my boat|resale"), ("lend", r"lend my boat"), ("fish", r"fishing"), ("provision", r"provisioning"))
 
 LINES = """1. I would like to be able to find anything on my boat easily and quickly.
 **Map & scan your boat:** Define zones (like the cockpit, galley, or forward cabin), scan what's inside each cupboard, and locate items anytime—even offline offshore.
@@ -38,11 +38,11 @@ LINES = """1. I would like to be able to find anything on my boat easily and qui
 **Maintenance & ship's log:** Set reminders for upcoming inspections and automatically record engine, electrical, and rigging service history in your ship's log.
 **Weight tracking:** View the combined weight of everything on board alongside estimated crew weights.
 **Quick committee sign-on:** Email critical crew details directly to the committee boat for emergency readiness.
-5. I would like to sell my boat and get as much as I can for it
-I would like to show what is on my boat
-I would like to attach an engine, electrical and rigging service history
-I would like a checklist of things I should cover off before I sell my boat
-I would like a way to transfer my boat to a new owner, but not crew, or trips I have taken, and I'd like logs redacted
+5. I want to maximize my boat's resale value.
+**Showcase your inventory:** Easily display everything included with the boat.
+**Verify maintenance:** Attach complete engine, electrical, and rigging service histories to build buyer trust.
+**Pre-sale checklist:** Follow a step-by-step checklist of everything to cover before listing.
+**Private ownership transfer:** Hand over the boat's profile to the new owner while automatically redacting logs and excluding your personal trips and crew details.
 6. I would like to lend my boat out
 I'd like the temporary skipper to be able to find anything on board as I have done a full inventory with myboatprep
 I'd like to cherry pick ships logs and to do items from the temporary skipper when he returns the boat
@@ -320,3 +320,7 @@ async def refresh_trip_bullets():
 
 async def refresh_racer_bullets():
     await _replace_question("welcome_racer_bullets_v1", "racer", title=True)
+
+
+async def refresh_sell_bullets():
+    await _replace_question("welcome_sell_bullets_v1", "sell", title=True)
