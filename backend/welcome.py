@@ -28,14 +28,11 @@ LINES = """1. I would like to be able to find anything on my boat easily and qui
 **Targeted safety & liability sign-off:** Give new crew detailed safety walkthroughs and hazard warnings in advance without boring experienced sailors, then have them sign off to confirm they've been briefed.
 **Guided emergency Mayday calls:** Assign a **"Radio Operator"** role with a quick GPS button and a pre-filled Mayday script (including boat details and coordinates) so crew can broadcast from the main VHF while you handle the emergency.
 3. I would like to draft a plan for a trip quickly, and keep my crew in the loop with my rough plan.
-3.1 (crew who maybe do not have the same weather routing and passage planning software you do)
-I would like a simple leaving dock and returning to dock plan with all the crew safety features mentioned above.
-I would like a draft plan for going somewhere for a night and returning to the dock the next day with all the crew safety features mentioned above.
-I would like a draft plan for going to a cruising ground, where I may add or delete legs of the plan when we get there, maybe due to weather, or a crew suggested fishing spot
-I would like a draft plan for going across an ocean with crew, I intended to use a well known weather product and a well known routing product, but I want to share my draft plan with provisioning and checklists with my crew
-I want to be able to keep track of fuel, water and LPG levels.
-I would like everything from the trip logged in the ships log, but I'd like it collapsed into one line representing the trip.
-I would like a shore contact to know where we are at all times by sharing a map with them.
+3.1 *(Even for crew without your weather routing or passage planning software)*
+**Plans for every trip type:** Create quick drafts—complete with crew safety features—for day sails, overnighters, flexible cruising (easily add or drop legs for weather or fishing spots), and ocean passages.
+**Shareable crew details:** Send rough plans, provisioning lists, and checklists to your crew alongside your preferred weather and routing tools.
+**Track essentials & logs:** Monitor fuel, water, and LPG levels, and automatically record everything into a single, collapsed summary line in your ship's log.
+**Live shore tracking:** Share a live map so a shore contact always knows your location.
 4. I'm a racer, and am interested in things like boat weight and maintenance schedules and of course crew safety.
 I would like to have an inventory of all the rigging on deck for my boat as per the make, model and year of manufacture.  I do not want to have to type this in!
 I'd like to set a general future date for my next inspection
@@ -281,27 +278,41 @@ async def refresh_find_bullets():
     await db.migrations.insert_one({"_id": "welcome_find_bullets_v1", "at": now, "swapped": swapped})
 
 
-async def refresh_crew_bullets():
-    """Once (here and in production): the "crew better prepared and safer" question's bullets become the four bold-led ones."""
-    if await db.migrations.find_one({"_id": "welcome_crew_bullets_v1"}):
+async def _replace_question(mig: str, key: str):
+    """Once (here and in production): a Welcome question's notes and bullets in the admin list become the ones in LINES."""
+    if await db.migrations.find_one({"_id": mig}):
         return
     now = datetime.now(timezone.utc).isoformat()
     q = {"custom": True, "name": {"$regex": rf"^\s*{re.escape(LIST_NAME)}\s*$", "$options": "i"}}
     doc = await db.list_templates.find_one(q, {"_id": 0, "items": 1})
     items = (doc or {}).get("items") or []
-    label = lambda i: str(i.get("label") or "").strip()  # noqa: E731
-    at = next((n for n, i in enumerate(items) if re.match(r"^\d+\.\s+", label(i)) and topic(label(i)) == "crew"), -1)
+    labels = [str(i.get("label") or "").strip() for i in items]
+    at = _question_at(labels, key)
     if at >= 0:
-        end = next((n for n in range(at + 1, len(items)) if re.match(r"^\d+\.\s+", label(items[n]))), len(items))
-        notes = [i for i in items[at + 1:end] if re.match(r"^\d+\.\d+\s+", label(i))]
+        end = _question_end(labels, at)
         top = max([int(i.get("id") or 0) for i in items] or [0])
-        fresh = [{"id": top + n + 1, "label": t} for n, t in enumerate(crew_bullets())]
-        items = [*items[:at + 1], *notes, *fresh, *items[end:]]
+        fresh = [{"id": top + n + 1, "label": t} for n, t in enumerate(seed_lines(key))]
+        items = [*items[:at + 1], *fresh, *items[end:]]
         await db.list_templates.update_one(q, {"$set": {"items": items, "updated_at": now, "updated_by": "system"}})
-    await db.migrations.insert_one({"_id": "welcome_crew_bullets_v1", "at": now, "found": at >= 0})
+    await db.migrations.insert_one({"_id": mig, "at": now, "found": at >= 0})
 
 
-def crew_bullets() -> list:
-    at = next(n for n, line in enumerate(LINES) if topic(line) == "crew" and re.match(r"^\d+\.\s+", line))
-    end = next(n for n in range(at + 1, len(LINES)) if re.match(r"^\d+\.\s+", LINES[n]))
-    return LINES[at + 1:end]
+def _question_at(labels: list, key: str) -> int:
+    return next((n for n, t in enumerate(labels) if re.match(r"^\d+\.\s+", t) and topic(t) == key), -1)
+
+
+def _question_end(labels: list, at: int) -> int:
+    return next((n for n in range(at + 1, len(labels)) if re.match(r"^\d+\.\s+", labels[n])), len(labels))
+
+
+def seed_lines(key: str) -> list:
+    at = _question_at(LINES, key)
+    return LINES[at + 1:_question_end(LINES, at)]
+
+
+async def refresh_crew_bullets():
+    await _replace_question("welcome_crew_bullets_v1", "crew")
+
+
+async def refresh_trip_bullets():
+    await _replace_question("welcome_trip_bullets_v1", "trip")

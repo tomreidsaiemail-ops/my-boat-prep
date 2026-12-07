@@ -145,7 +145,7 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour })
         <ChevronDown className={`h-5 w-5 shrink-0 ${open ? "rotate-180" : ""}`} />
       </button>
       {open && <>
-        {q.notes.map((n) => <p key={n} className="text-xs text-[var(--muted)]">{n}</p>)}
+        {q.notes.map((n) => <p key={n} className="text-xs text-[var(--muted)]"><Rich text={n} /></p>)}
         <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
           {q.bullets.map((b, i) => <li key={b} className="rounded px-1" data-testid={`welcome-${q.key}-bullet-${i}`}><Rich text={b} /></li>)}
         </ul>
