@@ -1811,6 +1811,7 @@ export default function BoatPrep({ boatId, boats }) {
             tour={!crew && !ownCutleryPhoto(areas)}
             onTutorial={launchTutorial} tutorials={wizards.map((w) => w.title)}
             onTripGuide={crew ? undefined : () => startWalkthrough(TRIP_GUIDE)}
+            onQuickTrips={crew ? undefined : () => window.dispatchEvent(new Event("mbp:quick-trips"))}
             onSwitchModel={boats.boats.some((b) => b.model) && !boats.current.model ? () => boats.select(boats.boats.find((b) => b.model).key) : undefined} />}
           {active.id !== "welcome" && !isTripList(active) && checks}
           {!crew && isTripList(active) && (

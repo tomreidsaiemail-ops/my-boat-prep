@@ -3,10 +3,17 @@ import { toast } from "sonner";
 import { ShoppingBasket } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { QuickTripsDialog } from "@/components/boat/crew/QuickTripsDialog";
+import { glow } from "@/lib/glow";
 
 // quick: { on, name, hasList, tripAssigned }; onQuick(on, { name, fresh }); onName(name).
-export const QuickTripsBox = ({ quick, onQuick, onName }) => {
+// auto: opened from Welcome's Show me; the box glows and, if Quick Trips is off, ticks itself (its message opens).
+export const QuickTripsBox = ({ quick, onQuick, onName, auto = false }) => {
   const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!auto) return undefined;
+    const t = setTimeout(() => { glow("quick-trips-box", 1500).then(() => { if (!quick.on) setAsking(true); }); }, 400);
+    return () => clearTimeout(t);
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
   const [name, setName] = useState(quick.name || "");
   useEffect(() => setName(quick.name || ""), [quick.name]);
   const tick = (v) => {

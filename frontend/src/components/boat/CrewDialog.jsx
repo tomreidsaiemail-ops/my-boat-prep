@@ -67,7 +67,7 @@ const Row = ({ title, sub, bubbles, rsvp, after, badge, onRemove, onEdit, label,
   </li>
 );
 
-export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "", quick = null, onQuick, onQuickName, invitePick = "" }) => {
+export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGroups = [], briefings = {}, shopRows = [], weightBoat, onSaveBriefing, knownRole, startInvite, online, premium, onUpgrade, onClose, areas, onWalkSkip, onCharterChange, onMaps, onAddAreas, shoreEmail, onShoreEmail, trip = null, onSingleHand, shoreName = "", quick = null, onQuick, onQuickName, invitePick = "", quickAuto = false }) => {
   const q = !!quick?.on;
   const tripName = q && quick.name ? quick.name : trip?.name;
   const list = q ? QUICK_LIST_NAME : undefined;
@@ -151,7 +151,7 @@ export const CrewDialog = ({ open, boat, details, name, plan, trips = [], roleGr
           <DialogTitle className="font-display text-xl font-extrabold">{name}: crew</DialogTitle>
           <DialogDescription className="text-left text-sm">Crew see this boat on their own phones and can tick items. Only you can change anything else.</DialogDescription>
         </DialogHeader>
-        {quick && onQuick && <QuickTripsBox quick={quick} onQuick={onQuick} onName={onQuickName} />}
+        {quick && onQuick && <QuickTripsBox quick={quick} onQuick={onQuick} onName={onQuickName} auto={quickAuto} />}
         {tripName && (
           <p className="flex flex-wrap items-baseline gap-x-2 rounded-md border-l-4 border-[var(--navy)] bg-[var(--panel)] px-3 py-2" data-testid="crew-trip-name">
             <span className="field-label">Event or trip name</span> <b className="text-sm">{tripName}</b>

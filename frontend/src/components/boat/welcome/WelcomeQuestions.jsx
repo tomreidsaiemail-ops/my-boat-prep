@@ -113,13 +113,31 @@ const TripTourExtra = ({ onTour, onLater }) => (
   </div>
 );
 
+// Not interested in trip plans: skip Trip Planning and Meal Plans and use Quick Trips and Provisioning, or just carry on.
+const TripNoExtra = ({ onQuick, onShow, onLater }) => (
+  <div className="flex flex-col gap-2 rounded-md border-[1.5px] border-[var(--navy)] bg-white p-2.5" data-testid="welcome-trip-no-extra">
+    <label className="flex cursor-pointer items-start gap-2 text-sm font-bold" data-testid="welcome-trip-quick">
+      <input type="checkbox" checked={false} onChange={onQuick} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="welcome-trip-quick-checkbox" />
+      <span>Bypass all Trip Planning and Meal Plans for now, and set Quick Trips and Provisioning
+        <ShowMe onClick={(e) => { e?.preventDefault?.(); e?.stopPropagation?.(); onShow(); }} testId="welcome-show-quick-trips-btn" /></span>
+    </label>
+    <p className="text-sm" data-testid="welcome-trip-quick-note">This has all the benefits of crew onboarding already mentioned in &quot;I want my crew to be better prepared and safer&quot;.</p>
+    <label className="flex cursor-pointer items-start gap-2 text-sm font-bold" data-testid="welcome-trip-no-later">
+      <input type="checkbox" checked={false} onChange={onLater} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid="welcome-trip-no-later-checkbox" />
+      <span>Thanks, I&apos;ll carry on without Trip Planning, I want to see what else My Boat Prep does</span>
+    </label>
+  </div>
+);
+
 // One question; once answered it folds, green (interested) or light red.
 // A new question: its bold title glows 5s straight away (the answered one just folds green or red); then its two choices stay yellow until one is ticked while its bullets go grey one by one.
 // onTripTour: the trip question's "I am interested" opens the Trip Planning tour choices under it; Welcome carries on once one is ticked.
-const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour }) => {
+// onTripNo: its "I am not interested" opens the Quick Trips and Provisioning choices the same way.
+const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour, onTripNo }) => {
   const [open, setOpen] = useState(!answer || focus);
   const [hint, setHint] = useState(false);
   const [held, setHeld] = useState(false);
+  const [heldNo, setHeldNo] = useState(false);
   const ran = useRef(false);
   useEffect(() => {
     if (answer || ran.current) return;
@@ -130,9 +148,10 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour })
       for (let i = 0; i < q.bullets.length; i += 1) await glow(`welcome-${q.key}-bullet-${i}`, 5000, "mbp-glow-soft");
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const done = (v) => { setHeld(false); onAnswer(v); setOpen(false); };
+  const done = (v) => { setHeld(false); setHeldNo(false); onAnswer(v); setOpen(false); };
   const pick = async (v) => {
-    if (v === "yes" && onTripTour) { setHeld((h) => !h); return; }
+    if (v === "yes" && onTripTour) { setHeldNo(false); setHeld((h) => !h); return; }
+    if (v === "no" && onTripNo) { setHeld(false); setHeldNo((h) => !h); return; }
     if (v === "yes" && beforeYes) await beforeYes();
     done(v);
   };
@@ -150,17 +169,18 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour })
           {q.bullets.map((b, i) => <li key={b} className="rounded px-1" data-testid={`welcome-${q.key}-bullet-${i}`}><Rich text={b} /></li>)}
         </ul>
         <div className="flex gap-2">
-          <Choice on={answer === "yes" || held} label="I am interested" onPick={() => pick("yes")} testId={`welcome-q-${q.key}-yes`} hint={hint && !answer && !held} />
-          <Choice on={answer === "no" && !held} label="I am not interested" onPick={() => pick("no")} testId={`welcome-q-${q.key}-no`} hint={hint && !answer && !held} />
+          <Choice on={(answer === "yes" && !heldNo) || held} label="I am interested" onPick={() => pick("yes")} testId={`welcome-q-${q.key}-yes`} hint={hint && !answer && !held && !heldNo} />
+          <Choice on={(answer === "no" && !held) || heldNo} label="I am not interested" onPick={() => pick("no")} testId={`welcome-q-${q.key}-no`} hint={hint && !answer && !held && !heldNo} />
         </div>
         {held && <TripTourExtra onTour={() => { done("yes"); onTripTour(); }} onLater={() => done("yes")} />}
+        {heldNo && <TripNoExtra onQuick={() => { done("no"); onTripNo(); }} onShow={onTripNo} onLater={() => done("no")} />}
       </>}
     </div>
   );
 };
 
 // The questions one at a time (the next shows once this one is answered), then what we recommend.
-export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial, tour = false, onTripGuide, have = [] }) => {
+export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeHome, focus, onOpen, onTutorial, tour = false, onTripGuide, have = [], onQuickTrips }) => {
   const next = questions.findIndex((q) => !answers[q.key]);
   const shown = next < 0 ? questions : questions.slice(0, next + 1);
   const rec = recommendations(questions, answers, have);
@@ -172,7 +192,8 @@ export const WelcomeQuestions = ({ questions, answers, onAnswer, homeId, onMakeH
       <p className="text-sm">My Boat Prep would like to know what you would like from it, so we don&apos;t clutter up your session with features you have no interest in. You can always turn them on later: when getting started, less is more.</p>
       {shown.map((q) => <Question key={q.key} q={q} answer={answers[q.key]} onAnswer={(v) => onAnswer(q.key, v)} focus={focus === q.key} onOpen={() => onOpen(q.key)}
         beforeYes={q.key === "find" ? () => new Promise((done) => setFindNote(() => done)) : undefined}
-        onTripTour={q.key === "trip" && onTripGuide ? onTripGuide : undefined} />)}
+        onTripTour={q.key === "trip" && onTripGuide ? onTripGuide : undefined}
+        onTripNo={q.key === "trip" && onQuickTrips && answers.crew !== "no" ? onQuickTrips : undefined} />)}
       <FindNoteDialog open={!!findNote} tour={tour} onContinue={() => { findNote(); setFindNote(null); }}
         onDive={() => { findNote(); setFindNote(null); onMakeHome("boatInventory", true, tour); }} />
       {(rec.tutorials.length > 0 || rec.home) && (

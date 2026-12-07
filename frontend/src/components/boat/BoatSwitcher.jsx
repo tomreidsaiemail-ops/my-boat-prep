@@ -56,6 +56,8 @@ export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInvit
   const [crewTrip, setCrewTrip] = useState("");
   // Invite from a Quick Provisions shopper who isn't crew: open Invite crew with them picked from the register.
   const [invitePick, setInvitePick] = useState("");
+  // Welcome's Show me for Quick Trips: open the crew window with Quick Trips and Provisioning ticked.
+  const [quickAuto, setQuickAuto] = useState(false);
   // "Back to Invite crew" after changing the available roles reopens the invite where the skipper left it.
   useEffect(() => {
     const reopen = () => { setStartInvite(true); setCrewOpen(true); };
@@ -74,8 +76,10 @@ export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInvit
     const inviteCrew = (e) => { setInvitePick(e.detail?.name || ""); setStartInvite(true); setCrewOpen(true); };
     window.addEventListener("mbp:open-invite", reopen);
     window.addEventListener("mbp:open-crew", openCrew);
+    const quickTrips = () => { setQuickAuto(true); setCrewOpen(true); };
     window.addEventListener("mbp:invite-crew", inviteCrew);
-    return () => { window.removeEventListener("mbp:open-invite", reopen); window.removeEventListener("mbp:open-crew", openCrew); window.removeEventListener("mbp:invite-crew", inviteCrew); };
+    window.addEventListener("mbp:quick-trips", quickTrips);
+    return () => { window.removeEventListener("mbp:open-invite", reopen); window.removeEventListener("mbp:open-crew", openCrew); window.removeEventListener("mbp:invite-crew", inviteCrew); window.removeEventListener("mbp:quick-trips", quickTrips); };
   }, []);
   const cur = boats.current;
   const currentName = nameOf(cur);
@@ -153,8 +157,8 @@ export const BoatSwitcher = ({ boats, state, premium, online, onUpgrade, onInvit
         const quick = { on: !!b.quick_prov, name: String(b.quick_trip_name || "").trim(), hasList: (state?.registry || []).some((l) => l.id === QUICK_LIST_ID), tripAssigned: shopGroups(tripShopRows(state)).filter((g) => g.shopper).length };
         return (
         <CrewDialog open={crewOpen} boat={cur} details={state?.boat} name={currentName} areas={state?.areas || []} onWalkSkip={(skip) => boats.patch(cur.key, { walk_skip: skip })} onMaps={(maps) => boats.patch(cur.key, { zone_maps: maps })} onAddAreas={onAddAreas} onCharterChange={() => boats.refresh()} plan={routeNotes(state.boat)} trips={trips} roleGroups={roleGroups(state)} briefings={roleBriefings(state)} shopRows={quick.on ? quickShopRows(state?.data?.[QUICK_LIST_ID]) : tripShopRows(state)} weightBoat={state?.boat} shoreEmail={state?.boat?.shore_email || ""} shoreName={state?.boat?.shore_name || ""} onShoreEmail={onShoreEmail} onSaveBriefing={onSaveBriefing} knownRole={knownRole} startInvite={startInvite} online={online} premium={premium} onUpgrade={onInviteUpgrade}
-          trip={trip} invitePick={invitePick} quick={onQuick ? quick : null} onQuick={onQuick} onQuickName={onQuickName} onSingleHand={onSingleHand && tid ? (v) => onSingleHand(tid, v) : undefined}
-          onClose={() => { setCrewOpen(false); setStartInvite(false); setCrewTrip(""); setInvitePick(""); }} />
+          trip={trip} invitePick={invitePick} quickAuto={quickAuto} quick={onQuick ? quick : null} onQuick={onQuick} onQuickName={onQuickName} onSingleHand={onSingleHand && tid ? (v) => onSingleHand(tid, v) : undefined}
+          onClose={() => { setCrewOpen(false); setStartInvite(false); setCrewTrip(""); setInvitePick(""); setQuickAuto(false); }} />
         );
       })()}
       <AlertDialog open={deleting} onOpenChange={(o) => !o && setDeleting(false)}>
