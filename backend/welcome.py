@@ -33,13 +33,11 @@ LINES = """1. I would like to be able to find anything on my boat easily and qui
 **Shareable crew details:** Send rough plans, provisioning lists, and checklists to your crew alongside your preferred weather and routing tools.
 **Track essentials & logs:** Monitor fuel, water, and LPG levels, and automatically record everything into a single, collapsed summary line in your ship's log.
 **Live shore tracking:** Share a live map so a shore contact always knows your location.
-4. I'm a racer, and am interested in things like boat weight and maintenance schedules and of course crew safety.
-I would like to have an inventory of all the rigging on deck for my boat as per the make, model and year of manufacture.  I do not want to have to type this in!
-I'd like to set a general future date for my next inspection
-I'd like to add, delete and rename the above deck components as I have made modifications
-I'd like an engine, electrical and rigging service history, I'd also like this in the ships log.
-I'd like to be able see the weight of everything on board and rough weight for crew
-I'd like to email the committee boat about crew details so they have important details in case of emergency
+4. I'm a racer interested in boat weight, maintenance schedules, and crew safety.
+**Auto-loaded rigging inventory:** Pre-populate your deck rigging based on your boat's make, model, and year—with full freedom to add, rename, or remove modified components.
+**Maintenance & ship's log:** Set reminders for upcoming inspections and automatically record engine, electrical, and rigging service history in your ship's log.
+**Weight tracking:** View the combined weight of everything on board alongside estimated crew weights.
+**Quick committee sign-on:** Email critical crew details directly to the committee boat for emergency readiness.
 5. I would like to sell my boat and get as much as I can for it
 I would like to show what is on my boat
 I would like to attach an engine, electrical and rigging service history
@@ -278,8 +276,8 @@ async def refresh_find_bullets():
     await db.migrations.insert_one({"_id": "welcome_find_bullets_v1", "at": now, "swapped": swapped})
 
 
-async def _replace_question(mig: str, key: str):
-    """Once (here and in production): a Welcome question's notes and bullets in the admin list become the ones in LINES."""
+async def _replace_question(mig: str, key: str, title: bool = False):
+    """Once (here and in production): a Welcome question's notes and bullets (and its wording, if title) in the admin list become the ones in LINES."""
     if await db.migrations.find_one({"_id": mig}):
         return
     now = datetime.now(timezone.utc).isoformat()
@@ -292,7 +290,9 @@ async def _replace_question(mig: str, key: str):
         end = _question_end(labels, at)
         top = max([int(i.get("id") or 0) for i in items] or [0])
         fresh = [{"id": top + n + 1, "label": t} for n, t in enumerate(seed_lines(key))]
-        items = [*items[:at + 1], *fresh, *items[end:]]
+        wording = re.sub(r"^\d+\.\s+", "", LINES[_question_at(LINES, key)])
+        head = {**items[at], "label": f"{labels[at].split('.', 1)[0]}. {wording}"} if title else items[at]
+        items = [*items[:at], head, *fresh, *items[end:]]
         await db.list_templates.update_one(q, {"$set": {"items": items, "updated_at": now, "updated_by": "system"}})
     await db.migrations.insert_one({"_id": mig, "at": now, "found": at >= 0})
 
@@ -316,3 +316,7 @@ async def refresh_crew_bullets():
 
 async def refresh_trip_bullets():
     await _replace_question("welcome_trip_bullets_v1", "trip")
+
+
+async def refresh_racer_bullets():
+    await _replace_question("welcome_racer_bullets_v1", "racer", title=True)
