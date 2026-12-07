@@ -71,11 +71,9 @@ export const WelcomeHelp = ({ welcomeHome, homeName = "Boat Inventory", ack, onA
   const [mvOpen, setMvOpen] = useState(!stage);
   const toCrew = () => { setHomeOpen(false); setCrewOpen(true); setStage("crew"); };
   const toMv = () => { setCrewOpen(false); setMvOpen(true); setStage("mv"); };
-  const [mvNote, setMvNote] = useState(false);
   const ran = useRef(false);
   const tour = async () => {
     await Promise.all([glow("list-selector", 5000), glow("boat-details-home-btn", 5000), glow("set-home-list-btn", 5000)]);
-    setMvNote(true);
   };
   useEffect(() => { if (!ack && !ran.current) { ran.current = true; tour(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const thanks = () => { onAck(); setOpen(false); setTimeout(() => glow("welcome-help-toggle", 2000), 100); };
@@ -109,9 +107,13 @@ export const WelcomeHelp = ({ welcomeHome, homeName = "Boat Inventory", ack, onA
         <FoldHeader open={mvOpen} onToggle={() => setMvOpen((o) => !o)} testId="welcome-mv-toggle" mixed>Model Vessel</FoldHeader>
         {mvOpen && <div className="flex flex-col gap-3" data-testid="welcome-mv-help">
         <P testId="welcome-mv-boat-list">The Model Vessel is like another boat you own<ShowMe onClick={() => { setCrewOpen(false); showBoats(); }} testId="welcome-show-boats-btn" /></P>
-        {mvNote && <P testId="welcome-mv-green">The Model Vessel is green themed so you will know you are working with it and not your own boat.</P>}
-        <P>The Model Vessel tutorials are very quick to go through, and you don&apos;t even have to type in route details: they have a &quot;Do It For Me&quot; feature that fills in what it wants. The Model Vessel comes with a boat schematic showing the galley, saloon and cabin layouts, so it is a great starting point to see how to organise your own schematic, and it can do magic scanning without you taking a photo, as the photos already exist.</P>
-        <P>You can switch to the Model Vessel while going through the Welcome screen, or hop out to the Model Vessel or any list like Trip Planning. The Welcome screen opens each time you sign in, right where you left off, until you have been through every section. After that you select it like any other list.</P>
+        <ul className="flex list-disc flex-col gap-2 pl-5 text-sm" data-testid="welcome-mv-points">
+          <li data-testid="welcome-mv-green"><b>Easy to spot:</b> Uses a green theme so you won&apos;t confuse it with your own boat.</li>
+          <li data-testid="welcome-mv-do-it"><b>No typing needed:</b> Quick tutorials feature a <b>&quot;Do It For Me&quot;</b> button that auto-fills route details.</li>
+          <li data-testid="welcome-mv-explore"><b>Ready to explore:</b> Comes with a pre-loaded boat schematic (galley, saloon, cabins) and sample photos so you can test <b>Magic Scanning</b> right away.</li>
+          <li data-testid="welcome-mv-switch"><b>Easy to switch:</b> Jump into the Model Vessel or other lists (like Trip Planning) anytime from the Welcome screen.</li>
+          <li data-testid="welcome-mv-spot"><b>Saves your spot:</b> The Welcome screen reopens where you left off until you finish every section, then becomes a standard list.</li>
+        </ul>
         {onSwitchModel && <button type="button" className="btn-solid h-11 justify-center" onClick={onSwitchModel} data-testid="welcome-switch-model-btn"><Ship className="h-4 w-4" />Switch to the Model Vessel</button>}
         </div>}
         <label className={`flex cursor-pointer items-start gap-3 rounded-md border-[1.5px] border-[var(--navy)] p-3 text-sm font-bold ${stage === "mv" && !ack ? "bg-yellow-200" : ""}`} data-testid="welcome-mv-ack">
