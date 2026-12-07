@@ -64,6 +64,10 @@ export const recommendations = (questions, answers, have = []) => {
   return { tutorials, home: yes[0]?.home || null };
 };
 
+// **bold** and *italic* in the admin-written bullets.
+const Rich = ({ text }) => text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).map((p, i) => (p.length > 4 && p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b>
+  : p.length > 2 && p.startsWith("*") && p.endsWith("*") ? <i key={i}>{p.slice(1, -1)}</i> : p));
+
 const Choice = ({ on, label, onPick, testId, hint = false }) => (
   <label className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border-[1.5px] px-3 py-2 text-sm font-bold ${on ? "border-[var(--navy)] bg-[var(--navy)] text-white" : hint ? "border-yellow-500 bg-yellow-200" : "border-[var(--line)] bg-white"}`} data-hint={hint || undefined} data-testid={testId}>
     <input type="checkbox" checked={on} onChange={onPick} className="h-5 w-5 accent-[var(--navy)]" data-testid={`${testId}-checkbox`} />{label}
@@ -121,7 +125,7 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour })
       {open && <>
         {q.notes.map((n) => <p key={n} className="text-xs text-[var(--muted)]">{n}</p>)}
         <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
-          {q.bullets.map((b, i) => <li key={b} className="rounded px-1" data-testid={`welcome-${q.key}-bullet-${i}`}>{b}</li>)}
+          {q.bullets.map((b, i) => <li key={b} className="rounded px-1" data-testid={`welcome-${q.key}-bullet-${i}`}><Rich text={b} /></li>)}
         </ul>
         <div className="flex gap-2">
           <Choice on={answer === "yes" || held} label="I am interested" onPick={() => pick("yes")} testId={`welcome-q-${q.key}-yes`} hint={hint && !answer && !held} />

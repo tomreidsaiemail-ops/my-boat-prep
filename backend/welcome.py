@@ -19,9 +19,9 @@ TOPICS = (("find", r"find anything"), ("crew", r"crew to be better"), ("trip", r
           ("sell", r"sell my boat"), ("lend", r"lend my boat"), ("fish", r"fishing"), ("provision", r"provisioning"))
 
 LINES = """1. I would like to be able to find anything on my boat easily and quickly.
-I'd like to define the zones of my boat, like cockpit, galley, saloon, forward cabin and so on, and then scan what is in those cupboards, and be able to find them, even offshore and disconnected.
-I can never find my manuals, receipts and last rigging report, ideally I'd like to be able to scan a folder or a box, and place that in a cupboard around my nav station, and be able to find those too.
-I want to be able to search for items like "Bolt" cutters, "Bung", "Raymarine", "autopilot" would be really useful in a stressful situation.
+**Map & scan your boat:** Define zones (like the cockpit, galley, or forward cabin), scan what's inside each cupboard, and locate items anytime—even offline offshore.
+**Organize paperwork:** Scan folders or boxes of manuals, receipts, and rigging reports, assign them to a cupboard near your nav station, and find them in seconds.
+**Search fast under pressure:** Instantly look up critical gear like *"bolt cutters,"* *"bung,"* *"Raymarine,"* or *"autopilot"* during stressful situations.
 2. I would like my crew to be better prepared and safer.
 I want to send them an email or a whatsapp message days before they show up at the dock telling them how to prepare.
 I want to explicitly tell them how important it is to me that they show up on time for the briefing.
@@ -255,3 +255,30 @@ async def seed_welcome():
         items = doc.get("items") or []
         await db.list_templates.update_one(cfg, {"$set": {"items": [*items, {"id": max([int(i.get("id") or 0) for i in items] or [0]) + 1, "label": "Force Welcome screen visit, 1"}], "updated_at": now}})
     await db.migrations.insert_one({"_id": "welcome_screen_seed", "at": now})
+
+
+# The old "find anything" bullets and their bold-led replacements (**bold** and *italic* show on the Welcome screen).
+FIND_BULLETS = {
+    "i'd like to define the zones of my boat, like cockpit, galley, saloon, forward cabin and so on, and then scan what is in those cupboards, and be able to find them, even offshore and disconnected.": LINES[1],
+    "i can never find my manuals, receipts and last rigging report, ideally i'd like to be able to scan a folder or a box, and place that in a cupboard around my nav station, and be able to find those too.": LINES[2],
+    'i want to be able to search for items like "bolt" cutters, "bung", "raymarine", "autopilot" would be really useful in a stressful situation.': LINES[3],
+}
+
+
+async def refresh_find_bullets():
+    """Once (here and in production): the three "find anything" bullets get the new wording; bullets the admin has already changed stay."""
+    if await db.migrations.find_one({"_id": "welcome_find_bullets_v1"}):
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    q = {"custom": True, "name": {"$regex": rf"^\s*{re.escape(LIST_NAME)}\s*$", "$options": "i"}}
+    doc = await db.list_templates.find_one(q, {"_id": 0, "items": 1})
+    items = (doc or {}).get("items") or []
+    swapped = 0
+    for i in items:
+        new = FIND_BULLETS.get(" ".join(str(i.get("label") or "").lower().split()))
+        if new:
+            i["label"] = new
+            swapped += 1
+    if swapped:
+        await db.list_templates.update_one(q, {"$set": {"items": items, "updated_at": now, "updated_by": "system"}})
+    await db.migrations.insert_one({"_id": "welcome_find_bullets_v1", "at": now, "swapped": swapped})
