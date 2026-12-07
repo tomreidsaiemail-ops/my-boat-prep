@@ -56,13 +56,15 @@ export const scanReviewLines = (done, twice = false) => [
 ];
 
 // A yellow walkthrough section that folds away.
-export const WalkSection = ({ title, open, onToggle, testId, children }) => (
+// closed: an optional one-line reminder shown while the section is folded.
+export const WalkSection = ({ title, open, onToggle, testId, children, closed = null }) => (
   <section className="rounded-lg border-2 border-amber-400 bg-yellow-100 text-left text-sm text-[var(--navy)]" data-testid={testId}>
     <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-11 w-full items-center gap-2 px-3 text-left font-extrabold" data-testid={`${testId}-toggle`}>
       <span className="flex-1">{title}</span>
       <ChevronDown className={`h-4 w-4 shrink-0 [transition:transform_.15s] ${open ? "rotate-180" : ""}`} />
     </button>
     {open && <div className="flex flex-col gap-2.5 px-3 pb-3" data-testid={`${testId}-body`}>{children}</div>}
+    {!open && closed && <p className="-mt-1 px-3 pb-3 font-semibold" data-testid={`${testId}-closed`}>{closed}</p>}
   </section>
 );
 

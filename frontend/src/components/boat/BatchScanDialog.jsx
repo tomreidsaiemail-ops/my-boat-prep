@@ -57,8 +57,10 @@ export const BatchScanDialog = ({ open, boatId, areas, onClose, onConfirm, zone,
         onInteractOutside={(e) => e.preventDefault()}>
         {zone && <ZoneBanner zone={zone} boat={boat} />}
         {walkOn && (
-          <WalkSection title="Review a batch of scans" open={howOpen} onToggle={() => setHowOpen(!howOpen)} testId="batch-review-walk">
+          <WalkSection title="Review a batch of scans" open={howOpen} onToggle={() => setHowOpen(!howOpen)} testId="batch-review-walk"
+            closed={`Review, replace all (if needed), click ${doneLabel}`}>
             <WalkList lines={scanReviewLines(doneLabel, entries.some((e) => same(e.name, "Cutlery Drawer") && (existingFor(e.name)?.items || []).length > 0))} testId="batch-review-walk-list" />
+            <button type="button" className="btn-solid h-10 self-start px-6" onClick={() => setHowOpen(false)} data-testid="batch-review-walk-continue-btn">Continue</button>
           </WalkSection>
         )}
         <DialogHeader>
