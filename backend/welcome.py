@@ -23,13 +23,10 @@ LINES = """1. I would like to be able to find anything on my boat easily and qui
 **Organize paperwork:** Scan folders or boxes of manuals, receipts, and rigging reports, assign them to a cupboard near your nav station, and find them in seconds.
 **Search fast under pressure:** Instantly look up critical gear like *"bolt cutters,"* *"bung,"* *"Raymarine,"* or *"autopilot"* during stressful situations.
 2. I would like my crew to be better prepared and safer.
-I want to send them an email or a whatsapp message days before they show up at the dock telling them how to prepare.
-I want to explicitly tell them how important it is to me that they show up on time for the briefing.
-I want to allocate different roles to crew members, and brief them on those roles days ahead of them showing up at the dock.
-I have rules about the toilet and the sea cocks and the holding tank, I'd like the crew to know about those so I can concentrate on really important stuff during the briefing at the dock.
-I'd like to give the crew a virtual walkthrough of the boat before they get on the boat, for example my crew member friend is an excellent sailor and an engineer, I'd like to show them the technical lockers, however my partner does provisioning she doesn't need to see that, but my partner should see the cupboard layouts, where their cabin and head are
-I am a racer and my crew are experienced, however I have a new crew member coming on Friday, I want to have a more elaborate walkthrough, safety precautions for them that I do not want to bore my experienced crew with at the dock.
-In an emergency situation, I want a mayday call going out from the nav desk vhf radio broadcast from the top of my mast not from my handheld vhf and I want a crew member to make it as I'll be busy.  I want the crew member to read the mayday call out from a list with the boats GPS and details all filled out so I can attend to the issue at hand. So a "Radio Operator" role, and a quick GPS button
+**Pre-trip prep & expectations:** Send prep info, boat rules (toilets, seacocks, holding tanks), and briefing start times via email or WhatsApp days before arrival—freeing up dock time for critical safety checks.
+**Role-based virtual walkthroughs:** Assign crew roles early and tailor what they see before boarding (e.g., show technical lockers to an engineer, or galley layouts and cabins to someone handling provisioning).
+**Targeted safety & liability sign-off:** Give new crew detailed safety walkthroughs and hazard warnings in advance without boring experienced sailors, then have them sign off to confirm they've been briefed.
+**Guided emergency Mayday calls:** Assign a **"Radio Operator"** role with a quick GPS button and a pre-filled Mayday script (including boat details and coordinates) so crew can broadcast from the main VHF while you handle the emergency.
 3. I would like to draft a plan for a trip quickly, and keep my crew in the loop with my rough plan.
 3.1 (crew who maybe do not have the same weather routing and passage planning software you do)
 I would like a simple leaving dock and returning to dock plan with all the crew safety features mentioned above.
@@ -282,3 +279,29 @@ async def refresh_find_bullets():
     if swapped:
         await db.list_templates.update_one(q, {"$set": {"items": items, "updated_at": now, "updated_by": "system"}})
     await db.migrations.insert_one({"_id": "welcome_find_bullets_v1", "at": now, "swapped": swapped})
+
+
+async def refresh_crew_bullets():
+    """Once (here and in production): the "crew better prepared and safer" question's bullets become the four bold-led ones."""
+    if await db.migrations.find_one({"_id": "welcome_crew_bullets_v1"}):
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    q = {"custom": True, "name": {"$regex": rf"^\s*{re.escape(LIST_NAME)}\s*$", "$options": "i"}}
+    doc = await db.list_templates.find_one(q, {"_id": 0, "items": 1})
+    items = (doc or {}).get("items") or []
+    label = lambda i: str(i.get("label") or "").strip()  # noqa: E731
+    at = next((n for n, i in enumerate(items) if re.match(r"^\d+\.\s+", label(i)) and topic(label(i)) == "crew"), -1)
+    if at >= 0:
+        end = next((n for n in range(at + 1, len(items)) if re.match(r"^\d+\.\s+", label(items[n]))), len(items))
+        notes = [i for i in items[at + 1:end] if re.match(r"^\d+\.\d+\s+", label(i))]
+        top = max([int(i.get("id") or 0) for i in items] or [0])
+        fresh = [{"id": top + n + 1, "label": t} for n, t in enumerate(crew_bullets())]
+        items = [*items[:at + 1], *notes, *fresh, *items[end:]]
+        await db.list_templates.update_one(q, {"$set": {"items": items, "updated_at": now, "updated_by": "system"}})
+    await db.migrations.insert_one({"_id": "welcome_crew_bullets_v1", "at": now, "found": at >= 0})
+
+
+def crew_bullets() -> list:
+    at = next(n for n, line in enumerate(LINES) if topic(line) == "crew" and re.match(r"^\d+\.\s+", line))
+    end = next(n for n in range(at + 1, len(LINES)) if re.match(r"^\d+\.\s+", LINES[n]))
+    return LINES[at + 1:end]
