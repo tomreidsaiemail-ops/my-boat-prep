@@ -43,10 +43,10 @@ LINES = """1. I would like to be able to find anything on my boat easily and qui
 **Verify maintenance:** Attach complete engine, electrical, and rigging service histories to build buyer trust.
 **Pre-sale checklist:** Follow a step-by-step checklist of everything to cover before listing.
 **Private ownership transfer:** Hand over the boat's profile to the new owner while automatically redacting logs and excluding your personal trips and crew details.
-6. I would like to lend my boat out
-I'd like the temporary skipper to be able to find anything on board as I have done a full inventory with myboatprep
-I'd like to cherry pick ships logs and to do items from the temporary skipper when he returns the boat
-I don't want the temporary skipper to change my copy of my boat, but I want to be able to go over the boat on its return and compare it to what it was like before
+6. I would like to lend my boat out.
+**Easy onboarding:** Give your temporary skipper full access to your **myboatprep** inventory so they can find anything on board.
+**Selective log syncing:** Choose which ship's logs and to-do items to keep when the boat is returned.
+**Protected master copy:** Prevent changes to your original boat profile while easily comparing the boat's condition before and after the trip.
 7. I'm into fishing and would like to know what I've caught, and what the local rules and regs are.
 I'd like to share photos of my fish with how much it weighs to my friends.
 I'd like to record where I caught something
@@ -324,3 +324,7 @@ async def refresh_racer_bullets():
 
 async def refresh_sell_bullets():
     await _replace_question("welcome_sell_bullets_v1", "sell", title=True)
+
+
+async def refresh_lend_bullets():
+    await _replace_question("welcome_lend_bullets_v1", "lend", title=True)
