@@ -6,19 +6,13 @@ import { ShowMe, showTutorial } from "@/components/boat/welcome/WelcomeHelp";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const Bullets = ({ items, testId }) => <ul className="list-disc pl-5 text-sm text-[var(--ink)]" data-testid={testId}>{items.map((t) => <li key={t}>{t}</li>)}</ul>;
-// The yellow way into Boat Inventory: the always ticked Cutlery Drawer example (tour; not shown once the drawer has a photo of its own) and Make Home, and Open Boat Inventory.
+// The yellow way into Boat Inventory: the Cutlery Drawer example tick (tour; not shown once the drawer has a photo of its own), Make Home, and Open Boat Inventory, and a Continue.
 const TourDive = ({ tour, onDive, testId }) => (
-  <>
-    {tour && (
-      <label className="mbp-glow flex items-center gap-2 rounded-md px-2 py-2 text-sm font-bold" data-testid={`${testId}-tour`}>
-        <input type="checkbox" checked readOnly disabled className="h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid={`${testId}-tour-checkbox`} />
-        Help me get started with that Cutlery Drawer example
-      </label>
-    )}
-    <button type="button" className="btn-ghost mbp-glow h-11 justify-center gap-1.5" onClick={onDive} data-testid={`${testId}-dive-btn`}>
-      <Home className="h-4 w-4" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4" />
-    </button>
-  </>
+  <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid={`${testId}-dive`}>
+    {tour && <p className="flex items-center gap-1.5 font-bold" data-testid={`${testId}-tour`}>Help me get started with that Cutlery Drawer example <Check className="h-5 w-5 shrink-0 text-emerald-600" strokeWidth={3} /></p>}
+    <p className="flex items-center gap-1.5 font-bold" data-testid={`${testId}-dive-text`}><Home className="h-4 w-4 shrink-0" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4 shrink-0" /></p>
+    <button type="button" className="btn-solid h-10 self-start px-6" onClick={onDive} data-testid={`${testId}-dive-btn`}>Continue...</button>
+  </div>
 );
 // "I am interested" in finding things: what happens after Welcome, or skip the rest of Welcome and go straight to Boat Inventory.
 // The dive choice glows orange with its own Continue; that folds the top into "Continuing to Boat Inventory" and shows the set-up note and the way in.
@@ -59,11 +53,7 @@ const FindNoteDialog = ({ open, onContinue, onDive, tour }) => {
           <Bullets testId="welcome-find-note-setup" items={["Boat type, Make, Model and year of manufacture", "Give you a blank schematic that you can replace later",
             "Guide you through, opening the Galley zone and magic scanning a cutlery drawer with a sample cutlery drawer image that you can also replace later", "Help you find what you scanned"]} />
           <hr className="border-[var(--line)]" />
-          <div className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="welcome-find-note-dive">
-            {tour && <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-tour">Help me get started with that Cutlery Drawer example <Check className="h-5 w-5 shrink-0 text-emerald-600" strokeWidth={3} /></p>}
-            <p className="flex items-center gap-1.5 font-bold" data-testid="welcome-find-note-dive-text"><Home className="h-4 w-4 shrink-0" /> Make Home, and Open Boat Inventory <ArrowRight className="h-4 w-4 shrink-0" /></p>
-            <button type="button" className="btn-solid h-10 self-start px-6" onClick={onDive} data-testid="welcome-find-note-dive-btn">Continue...</button>
-          </div>
+          <TourDive tour={tour} onDive={onDive} testId="welcome-find-note" />
         </>}
       </DialogContent>
     </Dialog>
