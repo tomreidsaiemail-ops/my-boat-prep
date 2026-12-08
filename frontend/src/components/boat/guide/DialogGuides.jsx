@@ -33,8 +33,8 @@ export const EndTripGuide = () => {
     setTimeout(() => document.querySelector('[data-testid="all-done-choice-mooring"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
   };
   return (
-    <GuideSection title="End of trip instructions" active={!folded} testId="trip-guide-end-trip">
-      <GuideText testId="trip-guide-end-trip-text">Since this is a midpoint arrival, we leave &quot;End of trip&quot; unchecked. The system will check it for us when arriving on our last leg.</GuideText>
+    <GuideSection title="Arriving at midpoint instructions" active={!folded} testId="trip-guide-end-trip">
+      <GuideText testId="trip-guide-end-trip-text">When setting off on the next leg, click New Departure.</GuideText>
       {!folded && <GoOn onClick={go} testId="trip-guide-end-trip-continue-btn" />}
     </GuideSection>
   );
