@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Bullets, GoOn, GuideSection, GuideText, P } from "@/components/boat/guide/GuideParts";
 import { reached, spot, useGuideSteps, useHold, usePressed } from "@/lib/tripGuide";
 
@@ -69,19 +69,26 @@ const FILLED_STEPS = [FILLED, [SET_NOW, SET_NOW_2], ["route-leaving-dock-btn"]];
 
 const Filled = ({ guide }) => {
   const active = guide.stage === "filled";
+  const [folded, setFolded] = useState(false);
   const n = useGuideSteps(guide, "filled", FILLED_STEPS, active);
   // Once highlighted, "set now" and "set now + 2hr" each stay yellow until pressed.
   useHold(SET_NOW, active && n >= 1 && !guide.seen.setNow);
   useHold(SET_NOW_2, active && n >= 1 && !guide.seen.setNow2);
   usePressed(SET_NOW, active, () => guide.see("setNow"));
   usePressed(SET_NOW_2, active, () => guide.see("setNow2"));
+  // Continue folds this; the Leave bubble then stays yellow, with a one line reminder, until it's clicked (the stage moves on).
+  useHold("route-leaving-dock-btn", active && folded);
   return (
-    <GuideSection title="Prepare to leave today - override date and time defaults" active={active} testId="trip-guide-filled" onSkip={guide.skip}>
-      <GuideText testId="trip-guide-filled-text">These are filled out for you: START and DESTINATION, EVENT OR TRIP NAME, DEPARTURE DATE AND TIME and ESTIMATED FINISH DATE AND TIME.</GuideText>
-      {n >= 1 && <P testId="trip-guide-filled-name">The system has defaulted the Event or Trip Name, change this if required, however, to depart you need a date today. The system defaults the departure and estimated finish times to leaving tomorrow, and you&apos;ll likely always change these as well.</P>}
-      {n >= 2 && <GuideText testId="trip-guide-filled-set-now">By doing &quot;set now&quot; My Boat Prep does an auto date and time alignment to the Estimated finish date and time, and an auto date alignment to other legs.</GuideText>}
-      {n >= 3 && <GuideText testId="trip-guide-filled-leave">Then click the Leave bubble, which takes you to Leaving the Dock, where you can depart with all your checks done.</GuideText>}
-    </GuideSection>
+    <>
+      <GuideSection title="Prepare to leave today - override date and time defaults" active={active && !folded} testId="trip-guide-filled" onSkip={guide.skip}>
+        <GuideText testId="trip-guide-filled-text">These are filled out for you: START and DESTINATION, EVENT OR TRIP NAME, DEPARTURE DATE AND TIME and ESTIMATED FINISH DATE AND TIME.</GuideText>
+        {n >= 1 && <P testId="trip-guide-filled-name">The system has defaulted the Event or Trip Name, change this if required, however, to depart you need a date today. The system defaults the departure and estimated finish times to leaving tomorrow, and you&apos;ll likely always change these as well.</P>}
+        {n >= 2 && <GuideText testId="trip-guide-filled-set-now">By doing &quot;set now&quot; My Boat Prep does an auto date and time alignment to the Estimated finish date and time, and an auto date alignment to other legs.</GuideText>}
+        {n >= 3 && <GuideText testId="trip-guide-filled-leave">Then click the Leave bubble, which takes you to Leaving the Dock, where you can depart with all your checks done.</GuideText>}
+        {n >= 3 && active && !folded && <button type="button" className="btn-solid h-10 self-start px-6" onClick={() => setFolded(true)} data-testid="trip-guide-filled-continue-btn">Continue</button>}
+      </GuideSection>
+      {active && folded && <GuideText testId="trip-guide-filled-leave-reminder">Click the Leave bubble to go to Leaving the Dock.</GuideText>}
+    </>
   );
 };
 
