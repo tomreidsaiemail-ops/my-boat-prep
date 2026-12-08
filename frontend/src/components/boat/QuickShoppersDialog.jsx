@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, ShoppingBasket } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CookPicker } from "@/components/boat/meals/CookPicker";
+import { QuickShopperRow } from "@/components/boat/QuickShopperRow";
 import { itemText } from "@/lib/shoppers";
 
 // A heading's id plus the indented items under it.
@@ -12,13 +13,14 @@ const withChildren = (items, k) => {
   return ids;
 };
 
-// Tick Quick Provisions List items and give them all to one shopper. onAdd(label) adds an item to the list and returns its id.
-export const QuickShoppersDialog = ({ open, items = [], people, onApply, onClose, onAdd }) => {
+// Tick Quick Provisions List items and give them all to one shopper. onAdd(label) adds an item to the list and returns its id; onRename(id, label) and onDelete(id) change or remove one.
+export const QuickShoppersDialog = ({ open, items = [], people, onApply, onClose, onAdd, onRename, onDelete }) => {
   const [picked, setPicked] = useState([]);
   const [who, setWho] = useState("");
   const [draft, setDraft] = useState("");
   const [added, setAdded] = useState([]);
-  useEffect(() => { if (open) { setPicked([]); setWho(""); setDraft(""); setAdded([]); } }, [open]);
+  const [changed, setChanged] = useState([]);
+  useEffect(() => { if (open) { setPicked([]); setWho(""); setDraft(""); setAdded([]); setChanged([]); } }, [open]);
   const add = (e) => {
     e.preventDefault();
     const label = draft.trim();
@@ -37,7 +39,8 @@ export const QuickShoppersDialog = ({ open, items = [], people, onApply, onClose
   const what = names.length <= 3 ? names.join(", ") : `${names.length} items`;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" data-testid="quick-shoppers-dialog">
+      <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" data-testid="quick-shoppers-dialog"
+        onEscapeKeyDown={(e) => e.target?.closest?.("[data-row-edit]") && e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display text-xl font-extrabold uppercase tracking-tight"><ShoppingBasket className="h-5 w-5" /> Quick Assign Shoppers</DialogTitle>
           <DialogDescription>Tick the Quick Provisions List items, then pick who buys them and brings them on board.</DialogDescription>
@@ -49,21 +52,18 @@ export const QuickShoppersDialog = ({ open, items = [], people, onApply, onClose
           <button type="button" className="underline" onClick={() => setPicked([])} data-testid="quick-shoppers-none-btn">Clear</button>
         </div>
         {!items.length && <p className="rounded-md border-[1.5px] border-[var(--line)] p-3 text-sm text-[var(--muted)]" data-testid="quick-shoppers-empty">The Quick Provisions List is empty. Add items to it below.</p>}
-        <ul className="flex flex-col gap-1" data-testid="quick-shoppers-list">
+        <ul className="flex flex-col gap-1" data-autosave data-testid="quick-shoppers-list">
           {items.map((i, k) => (
             <li key={i.id} className={i.indent ? "pl-6" : ""}>
-              <label className={`flex items-start gap-2 rounded-md border-[1.5px] px-2 py-1.5 text-sm [transition:background-color_.3s] ${added.includes(i.id) ? "border-emerald-500 bg-emerald-50" : "border-[var(--line)]"}`}>
-                <input type="checkbox" checked={picked.includes(i.id)} onChange={() => toggle(k)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--navy)]" data-testid={`quick-shoppers-check-${i.id}`} />
-                <span className={`flex-1 [overflow-wrap:anywhere] ${i.checked ? "text-[var(--muted)] line-through" : ""} ${!i.indent && items[k + 1]?.indent ? "font-bold" : ""}`}>{itemText(i)}</span>
-                {added.includes(i.id) && <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-extrabold text-white" data-testid={`quick-shoppers-added-${i.id}`}>Added</span>}
-                {String(i.shopper || "").trim() && <span className="shrink-0 text-xs font-bold text-amber-800" data-testid={`quick-shoppers-who-${i.id}`}>{i.shopper}</span>}
-              </label>
+              <QuickShopperRow item={i} picked={picked.includes(i.id)} bold={!i.indent && !!items[k + 1]?.indent} added={added.includes(i.id)} changed={changed.includes(i.id)} onToggle={() => toggle(k)}
+                onRename={onRename && ((id, label) => { onRename(id, label); setChanged((c) => [...c, id]); })}
+                onDelete={onDelete && ((id) => { onDelete(id); setPicked((p) => p.filter((x) => x !== id)); })} />
             </li>
           ))}
         </ul>
         {onAdd && (
-          <form onSubmit={add} className="flex gap-2" data-testid="quick-shoppers-add-form">
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={120} placeholder="Add an item, e.g. Sunscreen" aria-label="New Quick Provisions List item"
+          <form onSubmit={add} className="flex gap-2" data-autosave data-testid="quick-shoppers-add-form">
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={120} placeholder="Add an item, e.g. Sunscreen" aria-label="New Quick Provisions List item" data-no-dirty
               className="h-11 min-w-0 flex-1 rounded-md border-[1.5px] border-[var(--line)] px-3 text-sm" data-testid="quick-shoppers-add-input" />
             <button type="submit" className="btn-ghost h-11 shrink-0 gap-1 px-3 text-sm" disabled={!draft.trim()} data-testid="quick-shoppers-add-btn"><Plus className="h-4 w-4" /> Add</button>
           </form>

@@ -1906,6 +1906,8 @@ export default function BoatPrep({ boatId, boats }) {
           mutate((s) => ({ ...s, data: { ...s.data, [QUICK_LIST_ID]: [...(s.data[QUICK_LIST_ID] || []), { id, label, checked: false }] } }));
           return id;
         }}
+        onRename={(id, label) => mutate((s) => ({ ...s, data: { ...s.data, [QUICK_LIST_ID]: (s.data[QUICK_LIST_ID] || []).map((i) => (i.id === id ? { ...i, label } : i)) } }))}
+        onDelete={(id) => mutate((s) => ({ ...s, data: { ...s.data, [QUICK_LIST_ID]: removeOutline(s.data[QUICK_LIST_ID] || [], id) } }))}
         onApply={(ids, who, what) => {
           mutate((s) => ({ ...s, data: { ...s.data, [QUICK_LIST_ID]: (s.data[QUICK_LIST_ID] || []).map((i) => {
             if (!ids.includes(i.id)) return i;
