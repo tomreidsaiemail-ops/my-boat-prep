@@ -37,13 +37,14 @@ export const ScanRows = ({ rows, setRows, prefix = "scan", hi }) => {
 };
 
 // The new skipper guide on the sample scan: why Batch Magic Scan helps, then Fork and Bottle opener can be searched once saved.
-const ScanGuide = ({ guide, onGuide }) => (guide === "review" ? (
+// action: the button to press, "Save contents" or "Replace all N items" when the cupboard already lists things.
+const ScanGuide = ({ guide, onGuide, action }) => (guide === "review" ? (
   <section className={`${GUIDE_BOX} flex flex-col gap-2`} data-testid="scan-guide-instructions">
     <h3 className="font-display text-base font-extrabold">Magic Scan Result Instructions</h3>
     <p className="font-semibold">You will have noticed it took a few moments for the scan - this is why there is a &quot;Batch Magic Scan&quot; feature available to you at the bottom of the Boat Inventory panel. So use this to overlap the time taken for you to name cupboards and upload photos with the scanning of the photos.</p>
     <button type="button" className="btn-solid h-10 self-start px-6" onClick={() => onGuide("save")} data-testid="scan-guide-continue-btn">Continue</button>
   </section>
-) : <p className={GUIDE_BOX} data-testid="scan-guide-save-text">&quot;Fork&quot; and &quot;Bottle opener&quot; once added can be searched. Click &quot;Save contents&quot;.</p>);
+) : <p className={GUIDE_BOX} data-testid="scan-guide-save-text">&quot;Fork&quot; and &quot;Bottle opener&quot; once added can be searched. Click &quot;{action}&quot;.</p>);
 
 // Review what the AI spotted, then add it to the cupboard or replace its contents. guide: "review" or "save" on the new skipper's sample scan.
 export const ScanReviewDialog = ({ scan, onSave, onClose, guide = "", onGuide }) => {
@@ -58,6 +59,7 @@ export const ScanReviewDialog = ({ scan, onSave, onClose, guide = "", onGuide })
   };
   const existing = scan?.area.items?.length || 0;
   const glowSave = guide === "save" ? "mbp-glow" : "";
+  const action = existing > 0 ? `Replace all ${existing} ${existing === 1 ? "item" : "items"}` : "Save contents";
   return (
     <Dialog open={!!scan} onOpenChange={(o) => !o && onClose()}>
       <DialogContent dirty={rows.length > 0} className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" data-testid="scan-review-dialog">
@@ -68,14 +70,14 @@ export const ScanReviewDialog = ({ scan, onSave, onClose, guide = "", onGuide })
             {existing > 0 && <b className="mt-1 block text-[var(--navy)]" data-testid="scan-replace-warning">{scan?.area.name} already lists {existing} {existing === 1 ? "item" : "items"}. Add these to what's there (same names add up), or replace everything with this scan.</b>}
           </DialogDescription>
         </DialogHeader>
-        {guide && <ScanGuide guide={guide} onGuide={onGuide} />}
+        {guide && <ScanGuide guide={guide} onGuide={onGuide} action={action} />}
         <ScanRows rows={rows} setRows={setRows} hi={guide === "save" ? isFindWord : undefined} />
         {scan?.blob && <StorePhotoTick checked={keepPhoto} onChange={setKeepPhoto} what={scan.area?.parent_id ? "box or folder" : "cupboard"} testId="scan-review-store-photo" />}
         {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-center text-sm font-bold text-[var(--red)]" data-testid="scan-review-error">{error}</p>}
         {existing > 0 ? (
           <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
             <button type="button" className="btn-ghost h-12" onClick={() => save("add")} data-testid="scan-review-merge-btn">Add to {scan?.area.name}</button>
-            <button type="button" className={`btn-solid h-12 ${glowSave}`} onClick={() => save("replace")} data-testid="scan-review-replace-btn">Replace all {existing} {existing === 1 ? "item" : "items"}</button>
+            <button type="button" className={`btn-solid h-12 ${glowSave}`} onClick={() => save("replace")} data-testid="scan-review-replace-btn">{action}</button>
             <button type="button" className="btn-ghost h-11 border-transparent" onClick={onClose} data-testid="scan-review-cancel-btn">Cancel</button>
           </DialogFooter>
         ) : (
