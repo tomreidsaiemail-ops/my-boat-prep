@@ -476,12 +476,13 @@ export default function BoatPrep({ boatId, boats }) {
   const guide = boats.current.model && !crew && reached(tg.stage, "intro") && tg.stage !== "done" ? tg : null;
   const guideLogged = (what) => { if (guide) { const next = guideAfter(guide.stage, what); if (next !== guide.stage) guide.to(next); } };
   // It starts on the first Model Vessel visit to Trip Planning, or from the top via Help > Model Vessel; arriving on Leaving Dock moves it on.
+  // Waits for the Model Vessel's lists to load, so opening its home list on a boat switch doesn't replace Trip Planning.
   useEffect(() => {
-    if (!boats.current.model || crew) return;
+    if (!boats.current.model || crew || !loaded) return;
     if (tg.go) { tg.set({ go: false }); pickList(DEFAULT_TRIP); return; }
     if (!tg.stage && active.id === DEFAULT_TRIP) tg.to("intro");
     else if (tg.stage === "filled" && active.id === "leavingDock") tg.to("leave");
-  }, [tg.go, tg.stage, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tg.go, tg.stage, active.id, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!isTripList(active)) { setArchiveGo(false); setArchivedId(""); } }, [active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const startWalkthrough = (w) => {
     if (!modelBoat) { toast.info("Your Model Vessel was deleted. A fresh copy comes back next time you sign in."); return; }
@@ -619,7 +620,7 @@ export default function BoatPrep({ boatId, boats }) {
   useEffect(() => {
     if (!loaded || crew || homeOpened.current) return;
     homeOpened.current = true;
-    if (!qrAtStart.current) setActiveId(homeList.id);
+    if (!qrAtStart.current && !(boats.current.model && tg.go)) setActiveId(homeList.id);
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const setHome = () => {
     if (homeList.id === active.id) { toast.info(`${active.name} is already your home list`); return; }

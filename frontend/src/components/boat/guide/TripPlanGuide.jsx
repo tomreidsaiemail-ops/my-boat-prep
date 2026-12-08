@@ -78,7 +78,7 @@ const Filled = ({ guide }) => {
   return (
     <GuideSection title="Prepare to leave today - override date and time defaults" active={active} testId="trip-guide-filled" onSkip={guide.skip}>
       <GuideText testId="trip-guide-filled-text">These are filled out for you: START and DESTINATION, EVENT OR TRIP NAME, DEPARTURE DATE AND TIME and ESTIMATED FINISH DATE AND TIME.</GuideText>
-      {n >= 1 && <P testId="trip-guide-filled-name">You should choose a more appropriate EVENT OR TRIP NAME than &quot;Quick Draft Plan&quot;, but for the moment you can leave it as it is. However, to depart you need a date today. The system defaults the departure and estimated finish times to leaving tomorrow, and you&apos;ll likely always change these as well.</P>}
+      {n >= 1 && <P testId="trip-guide-filled-name">The system has defaulted the Event or Trip Name, change this if required, however, to depart you need a date today. The system defaults the departure and estimated finish times to leaving tomorrow, and you&apos;ll likely always change these as well.</P>}
       {n >= 2 && <GuideText testId="trip-guide-filled-set-now">So click &quot;set now&quot; and &quot;set now + 2hr&quot; to allow a departure.</GuideText>}
       {n >= 3 && <GuideText testId="trip-guide-filled-leave">Then click the Leave bubble, which takes you to Leaving the Dock, where you can depart with all your checks done.</GuideText>}
     </GuideSection>

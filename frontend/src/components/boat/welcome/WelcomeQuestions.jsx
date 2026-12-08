@@ -120,7 +120,7 @@ const TripNoExtra = ({ onQuick, onShow, onLater }) => (
 );
 
 // One question; once answered it folds, green (interested) or light red.
-// A new question: its bold title glows 5s straight away (the answered one just folds green or red); then its two choices stay yellow until one is ticked while its bullets go grey one by one.
+// A new question: its bold title glows 5s straight away (the answered one folds green or red and stops glowing); then its two choices stay yellow until one is ticked.
 // onTripTour: the trip question's "I am interested" opens the Trip Planning tour choices under it; Welcome carries on once one is ticked.
 // onTripNo: its "I am not interested" opens the Quick Trips and Provisioning choices the same way.
 const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour, onTripNo }) => {
@@ -132,13 +132,12 @@ const Question = ({ q, answer, onAnswer, focus, onOpen, beforeYes, onTripTour, o
   useEffect(() => {
     if (answer || ran.current) return;
     ran.current = true;
-    (async () => {
-      await glow(`welcome-q-${q.key}-toggle`, 5000);
-      setHint(true);
-      for (let i = 0; i < q.bullets.length; i += 1) await glow(`welcome-${q.key}-bullet-${i}`, 5000, "mbp-glow-soft");
-    })();
+    glow(`welcome-q-${q.key}-toggle`, 5000).then(() => setHint(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const done = (v) => { setHeld(false); setHeldNo(false); onAnswer(v); setOpen(false); };
+  const done = (v) => {
+    document.querySelector(`[data-testid="welcome-q-${q.key}-toggle"]`)?.classList.remove("mbp-glow");
+    setHeld(false); setHeldNo(false); onAnswer(v); setOpen(false);
+  };
   const pick = async (v) => {
     if (v === "yes" && onTripTour) { setHeldNo(false); setHeld((h) => !h); return; }
     if (v === "no" && onTripNo) { setHeld(false); setHeldNo((h) => !h); return; }
