@@ -93,6 +93,15 @@ async def seed_auth_provider() -> None:
     await db.users.update_many({"auth_provider": {"$exists": False}}, {"$set": {"auth_provider": "google"}})
 
 
+# WEATHER AND ROUTING PHOTOS starts off: turned off once for everyone who had it on.
+async def reset_weather_photos_once() -> None:
+    mig = "weather_photos_off_2026_12"
+    if await db.migrations.find_one({"_id": mig}):
+        return
+    r = await db.users.update_many({"features.show_weather_photos": True}, {"$set": {"features.show_weather_photos": False}})
+    await db.migrations.insert_one({"_id": mig, "at": datetime.now(timezone.utc).isoformat(), "users": r.modified_count})
+
+
 def to_user_out(u: dict) -> UserOut:
     email = u.get("email", "").lower()
     is_admin = email == ADMIN_EMAIL or (on_preview.get() and email in PREVIEW_ADMIN_EMAILS)
