@@ -24,6 +24,14 @@ export const shift = (v, by) => {
   return fmt(d);
 };
 
+// The next leg sets off when prev arrives, but after a night at a mooring, anchorage or berth it's the next day, at prev's departure time (or 06:00).
+const OVERNIGHT = new Set(["mooring", "anchor", "berth"]);
+export const nextDepartAt = (prev) => {
+  const f = prev?.finish_at || "";
+  if (!OVERNIGHT.has(prev?.arrive_type) || f.length < 10) return f;
+  return `${shift(f.slice(0, 10), { days: 1, mins: 0 })}T${full(prev.depart_at) ? prev.depart_at.slice(11, 16) : "06:00"}`;
+};
+
 // Later legs move by whole days only (their clock times stay).
 export const shiftLeg = (l, days) => ({ ...l, depart_at: shift(l.depart_at, { days, mins: 0 }), finish_at: shift(l.finish_at, { days, mins: 0 }) });
 export const legKey = (l, n) => String(l.id ?? `n${n}`);

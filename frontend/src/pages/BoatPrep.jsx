@@ -47,7 +47,7 @@ import { DistressConfirm } from "@/components/boat/shore/DistressConfirm";
 import { NextHint, NextStep } from "@/components/boat/departure/NextStep";
 import { arriveType, nextStepName } from "@/components/boat/navigator/ArriveType";
 import { SHORT } from "@/components/boat/navigator/QuickPlanPanels";
-import { DepartGuide, EndTripGuide } from "@/components/boat/guide/DialogGuides";
+import { DepartGuide, EndTripGuide, LastLegGuide } from "@/components/boat/guide/DialogGuides";
 import { ArchiveHint } from "@/components/boat/guide/TripPlanGuide";
 import { legBoat, liveLog, nextLeg, withTripLog } from "@/lib/tripFold";
 import { routeTrips, pickTrip, today } from "@/lib/allDone";
@@ -1947,7 +1947,8 @@ export default function BoatPrep({ boatId, boats }) {
         legTypes={allDone.plan?.kind === "depart" ? <DepartLegTypes legs={allDone.departLegs} onType={allDone.setLegType} /> : null}
         onConfirm={(how) => { const p = allDone.plan; allDone.confirm(how); guideLogged(p?.kind === "depart" ? "depart" : p?.listId); }}
         help={!guide ? null : allDone.plan?.kind === "depart" && between(guide.stage, "leave", "leaveOk") ? <DepartGuide guide={guide} />
-          : allDone.plan?.kind === "arrive" && allDone.plan.listId === "arrivingDest" && between(guide.stage, "underway", "click") ? <EndTripGuide /> : null} />
+          : allDone.plan?.kind === "arrive" && allDone.plan.listId === "arrivingDest" && between(guide.stage, "underway", "click") ? <EndTripGuide />
+          : allDone.plan?.kind === "arrive" && allDone.plan.listId === "returningDock" && between(guide.stage, "arrived", "returning") ? <LastLegGuide /> : null} />
       <LevelsConfirmDialog ask={allDone.levelsAsk.ask} boat={boat} model={!!boats.current?.model} onConfirm={allDone.levelsAsk.confirm} onClose={allDone.levelsAsk.close}
         onBoat={(patch) => mutate((s) => ({ ...s, boat: { ...s.boat, ...patch } }), { count: false })} />
       <DepartureLogDialog open={dialog?.type === "departLog"} boat={boat} boatId={boats.current.boat_id} onLog={logDecision} onClose={() => setDialog(null)} />

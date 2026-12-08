@@ -23,22 +23,26 @@ export const DepartGuide = ({ guide }) => {
   );
 };
 
-// Top of "About to log your arrival" at the midpoint: why End of trip stays unticked; Continue folds this and keeps ARRIVE MOORING yellow until pressed.
-export const EndTripGuide = () => {
+// Top of "About to log your arrival": End of trip is yellow, then Continue folds this and keeps the next button (next) yellow until pressed.
+const ArrivalGuide = ({ title, text, next, testId }) => {
   const [folded, setFolded] = useState(false);
   useHold("all-done-end-trip", !folded);
-  useHold("all-done-choice-mooring", folded);
+  useHold(next, folded);
   const go = () => {
     setFolded(true);
-    setTimeout(() => document.querySelector('[data-testid="all-done-choice-mooring"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
+    setTimeout(() => document.querySelector(`[data-testid="${next}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
   };
   return (
-    <GuideSection title="Arriving at midpoint instructions" active={!folded} testId="trip-guide-end-trip">
-      <GuideText testId="trip-guide-end-trip-text">When setting off on the next leg, click New Departure.</GuideText>
-      {!folded && <GoOn onClick={go} testId="trip-guide-end-trip-continue-btn" />}
+    <GuideSection title={title} active={!folded} testId={testId}>
+      <GuideText testId={`${testId}-text`}>{text}</GuideText>
+      {!folded && <GoOn onClick={go} testId={`${testId}-continue-btn`} />}
     </GuideSection>
   );
 };
+
+export const EndTripGuide = () => <ArrivalGuide title="Arriving at midpoint instructions" text="When setting off on the next leg, click New Departure." next="all-done-choice-mooring" testId="trip-guide-end-trip" />;
+
+export const LastLegGuide = () => <ArrivalGuide title="Arriving at last leg instructions" text="This is the arrival screen for the last leg, the Ship's Log will be updated with the trip details." next="all-done-confirm-btn" testId="trip-guide-last-leg" />;
 
 // Top of the Quick Draft Plan window: how to zoom and tap the three points; Continue folds it.
 // destination: the DESTINATION's popup is up, so its 3rd option (come back to the start) is highlighted.

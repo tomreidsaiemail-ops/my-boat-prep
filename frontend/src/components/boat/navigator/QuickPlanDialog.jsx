@@ -5,6 +5,7 @@ import { StopsMap } from "@/components/boat/navigator/StopsMap";
 import { ConfirmPopup, LegTypeFlash, PointPopup, ReplaceWarning } from "@/components/boat/navigator/QuickPlanPanels";
 import { legMiles, milesText, returnsToStart, stopsOf } from "@/lib/tripStops";
 import { api } from "@/lib/api";
+import { nextDepartAt } from "@/lib/legShift";
 import { MapGuide } from "@/components/boat/guide/DialogGuides";
 
 export const QUICK_NAME = "Quick Draft Plan";
@@ -185,8 +186,8 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
     let ls = latest.current.map((l, n) => (n === i ? { ...l, route_start: clean, ...times } : n === i - 1 ? { ...l, route_dest: clean } : l));
     if (home) {
       const { start_pos, dest_pos, path, ...kept } = (typedBack && seed?.back) || {};
-      const arrive = ls[i - 1].finish_at;
-      const out = arrive ? { depart_at: arrive, finish_at: later(arrive, 3) } : {}; // the leg home sets off when the leg before it arrives
+      const arrive = nextDepartAt(ls[i - 1]);
+      const out = arrive ? { depart_at: arrive, finish_at: later(arrive, 3) } : {}; // the leg home sets off when the leg before it arrives (next day after a mooring)
       ls = [...ls, { ...newLeg(i + 1, clean), ...out, ...kept, route_start: clean, route_dest: ls[0].route_start, dest_pos: ls[0].start_pos, arrive_type: kept.arrive_type || "dock" }];
     }
     else if (!mid && i > 0 && !end) ls = [...ls, { ...newLeg(i + 1, clean), ...times }];

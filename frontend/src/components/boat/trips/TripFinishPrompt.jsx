@@ -1,3 +1,4 @@
+import { Lightbulb } from "lucide-react";
 import { ConfirmDelete } from "@/components/boat/ConfirmDelete";
 import { when } from "@/lib/routeNotes";
 
@@ -21,6 +22,9 @@ export const TripFinishPrompt = ({ ask, onConfirm, onClose, onMail }) => (
         <li className="list-none space-y-1 pt-1">
           <Mail on={ask?.mail?.shore !== false} label="Shore contacts" onChange={(v) => onMail("shore", v)} testId="trip-finish-mail-shore" />
           <Mail on={ask?.mail?.crew !== false} label="The trip's crew" onChange={(v) => onMail("crew", v)} testId="trip-finish-mail-crew" />
+        </li>
+        <li className="list-none pt-2">
+          <p className="flex items-start gap-2 font-semibold text-amber-900" data-testid="trip-finish-idea"><Lightbulb className="mt-0.5 h-5 w-5 shrink-0 fill-amber-200 text-amber-600" />My Boat Prep allows you to create a similar trip from an archived trip. Any date time changes for all legs align nicely with each other.</p>
         </li>
       </ul>
     )}
