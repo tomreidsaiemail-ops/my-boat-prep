@@ -1900,6 +1900,11 @@ export default function BoatPrep({ boatId, boats }) {
         params={crew ? { boat_id: boats.current.boat_id, owner: boats.current.owner_id } : undefined} />
       <CreateListOptions open={dialog?.type === "createOptions"} listName={active.id === FAQ_ID || NO_CLONE[active.id] ? "" : active.name} galleyOnly={crew} onPick={pickCreate} onClose={() => setDialog(null)} />
       <QuickShoppersDialog open={dialog?.type === "quickShoppers"} items={quickItems} people={cooks} onClose={() => setDialog(null)}
+        onAdd={(label) => {
+          const id = Date.now();
+          mutate((s) => ({ ...s, data: { ...s.data, [QUICK_LIST_ID]: [...(s.data[QUICK_LIST_ID] || []), { id, label, checked: false }] } }));
+          return id;
+        }}
         onApply={(ids, who, what) => {
           mutate((s) => ({ ...s, data: { ...s.data, [QUICK_LIST_ID]: (s.data[QUICK_LIST_ID] || []).map((i) => {
             if (!ids.includes(i.id)) return i;
