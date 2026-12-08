@@ -1771,7 +1771,7 @@ export default function BoatPrep({ boatId, boats }) {
           onDepart={() => doneGuard() && allDone.openDepart()} ended={!!ended} />
       )}
       {!crew && active.id === "leavingDock" && (
-        <DepartureCheck boat={liveLog(boat, state.data.shipsLog)} underway={!!boat.underway?.trip_id} onBoatChange={updateBoat} engineType={engineType} premium={premium} online={online}
+        <DepartureCheck boat={liveLog(boat, state.data.shipsLog)} underway={!!boat.underway?.trip_id} passage={user.show_magic_passage !== false} onBoatChange={updateBoat} engineType={engineType} premium={premium} online={online}
           onUpgrade={() => askUpgrade("Magic Mariner passage calculation")} onLog={logDeparture} onUnlog={unlogDeparture} onRelog={relogDeparture} onTankLog={logTank} />
       )}
       {!crew && (active.id === "arrivingDest" || active.id === "returningDock") && (

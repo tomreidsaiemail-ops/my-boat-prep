@@ -19,6 +19,7 @@ const FeatureToggle = ({ id, name, note, user, busy, online, save, green = false
 const SHOW_FEATURES = [
   ["show_print_cards", "\"Print cards\" after zones on Boat Inventory", ""],
   ["show_hide_area", "\"Hide Area filter\" checkbox at bottom of lists", "While this is off, the Area filter stays hidden."],
+  ["show_weather_photos", "\"WEATHER AND ROUTING PHOTOS\" after START and DESTINATION in Trip Planning", ""],
 ];
 const MAGIC_ICONS = [
   ["show_fish_icon", "\"Magic Fish Whisperer\" icon on home page", "The Magic Fish Whisperer is always in the menu."],
@@ -33,10 +34,10 @@ const MAGIC_ON = [
   ["show_magic_engine", "MAGIC MARINE ENGINEER on Engine Service node", ""],
   ["show_magic_budget", "MAGIC MARINER BUDGETING COMMENTS on Boat Budget node", ""],
   ["show_magic_paper_logs", "BATCH MAGIC SCAN PAPER LOGS on Ship's Log node", ""],
+  ["show_magic_passage", "Magic Mariner passage calculation in Leaving Dock", ""],
 ];
 const MAGIC_MORE = [
   ["show_nav_ask", "\"ASK THE MAGIC MARINE NAVIGATOR\" after START and DESTINATION in Trip Planning", ""],
-  ["show_weather_photos", "\"WEATHER AND ROUTING PHOTOS\" after START and DESTINATION in Trip Planning", ""],
   ["show_topup", "\"Ask The Magic Mariner what's missing from the list\" at the bottom of lists", ""],
 ];
 

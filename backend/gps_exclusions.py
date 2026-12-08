@@ -45,6 +45,7 @@ class FeaturesIn(BaseModel):
     show_magic_engine: Optional[bool] = None
     show_magic_budget: Optional[bool] = None
     show_magic_paper_logs: Optional[bool] = None
+    show_magic_passage: Optional[bool] = None
 
 
 @router.put("/me/features")
