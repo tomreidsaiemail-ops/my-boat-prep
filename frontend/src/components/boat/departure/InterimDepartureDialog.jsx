@@ -65,7 +65,7 @@ const Body = ({ trip, next, legNo, boat, items, online, locked, onUpgrade, boatI
 // Arriving at Destination: today's departure from an anchorage, berth or mooring, part of the overall trip.
 export const InterimDepartureDialog = ({ open, onClose, ...props }) => (
   <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-    <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-lg" data-testid="interim-departure-dialog" onOpenAutoFocus={(e) => e.preventDefault()}>
+    <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto overflow-x-hidden rounded-lg [&>*]:min-w-0" data-testid="interim-departure-dialog" onOpenAutoFocus={(e) => e.preventDefault()}>
       <DialogHeader>
         <DialogTitle className="font-display text-lg font-extrabold">New departure{props.trip ? ` · Route Plan: ${props.trip.name}` : ""}</DialogTitle>
         <DialogDescription>{props.next ? `Leg ${props.next.n} from Trip Planning is filled in, leaving now.` : "Fill in today's departure. Departure is set to now."} Then tap how you're leaving to tick those items and log it.</DialogDescription>

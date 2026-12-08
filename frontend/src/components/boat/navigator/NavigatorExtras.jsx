@@ -64,7 +64,7 @@ export const When = ({ id, label, value, onChange, warn, onLeave, action = null,
     const t = setTimeout(() => setOrange(false), 5000);
     return () => clearTimeout(t);
   }, [flash]);
-  const box = `field-input w-full !text-sm ${warn ? "!border-[var(--red)] bg-red-50" : ""} ${glow ? "mbp-glow" : orange ? FLASH : ""}`;
+  const box = `field-input w-full min-w-0 !text-sm ${warn ? "!border-[var(--red)] bg-red-50" : ""} ${glow ? "mbp-glow" : orange ? FLASH : ""}`;
   // The date box reads "" while a date is half-typed, so the time set is kept and goes back on once the date is whole again.
   const kept = useRef(time);
   useEffect(() => { if (time) kept.current = time; }, [time]);
@@ -79,7 +79,7 @@ export const When = ({ id, label, value, onChange, warn, onLeave, action = null,
           {action}
         </span>
       </div>
-      <div className="grid grid-cols-[3fr_2fr] gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
         <input id={id} type="date" value={date} onChange={(e) => join(e.target.value, time || kept.current)} onBlur={onLeave} aria-invalid={!!warn} aria-label={`${label}: date`} className={box} data-glow={glow || undefined} data-flash={orange || undefined} data-testid={`${id}-input`} />
         <input type="time" value={shownTime} disabled={!date} onChange={(e) => { kept.current = e.target.value; join(date, e.target.value); }} aria-label={`${label}: time`} className={`${box} disabled:opacity-50`} data-testid={`${id}-time-input`} />
       </div>

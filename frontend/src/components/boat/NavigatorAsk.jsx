@@ -180,7 +180,7 @@ export const NavigatorAsk = ({ boat, onChange, onWeather, items, online, locked,
   };
 
   return (
-    <div className="flex flex-col gap-2" data-testid="navigator-ask-panel">
+    <div className="flex min-w-0 flex-col gap-2" data-testid="navigator-ask-panel">
       {!interim && (
         <div className="flex flex-wrap items-center gap-2" data-testid="route-hops">
           {onLeaving && <HopBubble icon={Anchor} label="Leave" onClick={onLeaving} departAt={leaveAt} tone={leaveToday ? "today" : "navy"} testId="route-leaving-dock" />}

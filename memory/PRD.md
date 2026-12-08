@@ -1309,3 +1309,4 @@ Recreational skippers and crew (NZ/AU) who want boat routines on their phone at 
 - 2026-12: Welcome simplified: no more bullet-by-bullet glow; only the new question's title glows 5s, and the answered question's glow is removed at once.
 - 2026-12: Trip guide 'Prepare to leave today' text: 'The system has defaulted the Event or Trip Name, change this if required, however, to depart you need a date today...'.
 - 2026-12: Trip guide in 'About to log your arrival' (midpoint): title 'Arriving at midpoint instructions', text 'When setting off on the next leg, click New Departure.' (DialogGuides.jsx).
+- 2026-12: FIX New departure window too wide on phones (had to scroll right): date/time grid now minmax(0,1fr) x2 with min-w-0 inputs (all date/time fields), InterimDepartureDialog children min-w-0 + overflow-x-hidden, NavigatorAsk root min-w-0 (long event names truncate). Verified at 360px: scrollWidth == clientWidth.
