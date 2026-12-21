@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only test of PWA support (390x844 phone viewport, preview signed in as test-user-pro via cookie, plus the production build at localhost:5055). All 8 requested areas passed: the login page has no promo text, the head tags, manifest and icons are correct, the offline banner and body.mbp-offline work, Magic buttons grey out with a NEEDS SIGNAL pill, the offline tick/add -> outbox -> online sync roundtrip works, the IndexedDB fallback works, the install prompt works for Android/iOS/dismiss, and the service worker precaches the shell and serves offline navigation with /api network-only. No functional bugs found. Test changes were undone and checked on the server.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Signed-in home (Welcome / Leaving Dock / Boat Inventory lists)", "issues": ["Out of scope for the login change, but the expired promo wording still shows inside the app: First5000Banner.jsx 'FIRST200: My Boat Prep is free during our launch' (data-testid first200-banner-title) plus a 'You have a promotion showing press Continue' card. FIRST200/FIRST5000 also still appear in PlanDialog.jsx, AccountMenu.jsx, PaymentResult.jsx, lib/terms.js and BoatPrep.jsx. Please check whether these should go too, now that the promo has expired."]},
+      {"screen": "First offline launch (preview and prod)", "issues": ["Google Fonts (Outfit/Public Sans) are only cached after a page load that the SW controls. On the very first visit the font requests happen before clients.claim(), so if the first offline open comes right after a single online visit, system fonts are used. On the 2nd visit they are cached and work offline. Low priority: you could add the fonts CSS URL to SHELL precache."]}
+    ]
+  },
+  "passed_tests": [
+    "Login: login-pricing-note == 'Free plan includes ads. Go Pro for NZD 49.99 a year.'; no FIRST200/FIRST5000/24.99 in the text or HTML",
+    "index.html head: manifest link, apple-touch-icon 180x180, theme-color #0b192c, apple-mobile-web-app-capable yes, status-bar-style black, title 'Boat Prep'",
+    "/manifest.webmanifest 200 application/manifest+json with the required fields; icon-192 (192x192), icon-512 (512x512), icon-maskable-512 (512x512), apple-touch-icon (180x180) all 200 PNG",
+    "Offline: offline-banner visible, title 'Offline — local copy active', body.mbp-offline; both removed when back online",
+    "Needs-signal: inventory-batch-zone-btn opacity .45, pointer-events none, grayscale, ::after 'needs signal'; inventory-batch-scan-btn greyed with no pill (icon-only, as designed); app-menu-bartender-item and app-menu-shop-scan-item greyed with pill; Fish Whisperer still enabled",
+    "Sync roundtrip on TEST_Kia Ora / Leaving Dock: offline untick item 1 + add TEST_offline_item -> 'Outbox: 2 unsynced changes'; back online -> outbox gone (mbp_outbox_v3='0') and the toast 'Changes successfully synchronized to cloud database'; GET /api/me/boat confirmed both changes on the server; fresh reload shows 17 items with item 1 unticked. Undone afterwards (item 1 ticked again, test item deleted; server shows 16 items, item 1 checked)",
+    "IndexedDB: mbp_local/kv has 'mbp_state_v3' (string JSON, registry 44). Offline + remove localStorage mbp_state_v3 + reload -> app opens (SW-served) with TEST_Kia Ora, registry 44, and localStorage written back",
+    "Install prompt: hidden at visits 1 and 2 even with a fake beforeinstallprompt; at visit 3 it shows the Install button, which calls prompt() and hides the card (mbp_install_dismissed set). Card is position static, right after app-header. 'No thanks' and X both persist the dismissal across reloads. iPhone Safari UA: ios-steps shown without any event, no install button",
+    "Prod build localhost:5055: cache 'mbp-shell-v3' has /, manifest, all icons, favicon, /static/js/main.a51e063f.js, /static/css/main.b06f4776.css; offline reload renders login (with the 'You need signal to sign in the first time' note); offline /terms renders the Terms page; offline /api fetch fails (not served from cache); no /api entries ever cached"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "Optional: decide whether the in-app FIRST200 launch banner (First5000Banner.jsx) and the other FIRST200/FIRST5000 references should also be removed or hidden, now that the promo has expired",
+    "Optional: precache the Google Fonts CSS in sw.js SHELL so the first offline open keeps the brand fonts"
+  ],
+  "critical_code_review_comments": [
+    "sw.js: clean split of network-only (/api, ws, hot-update, asset-manifest), navigate network-first with a 4s fallback to the cached '/', and cache-first for hashed files. Old hashed files are pruned. No issues found.",
+    "InstallPrompt: if the user declines the native prompt, `deferred` is cleared and the card disappears without being stored as dismissed. That's fine because Chrome will fire beforeinstallprompt again later.",
+    "The SW also registers on the dev preview, where the unhashed bundle.js is cached network-first. That's harmless, but stale dev bundles may be served offline on preview."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped as requested)", "frontend": "100% (8/8 requested areas)"},
+  "seed_data_creation": "None kept. TEST_offline_item was added to test-user-pro/main leavingDock and item 1 was unticked; both were undone and checked through GET /api/me/boat.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Open lists through the 'Lists' button, which opens organise-dialog, then click the list name text (e.g. 'Leaving Dock'). Items: checklist-item-toggle-{id} (aria-checked), add-item-input/add-item-submit-btn, checklist-item-delete-{id} -> item-delete-dialog confirm. Dismiss trip-finish-cancel-btn on load. Visits counter increments once per sessionStorage session, so seed mbp_visits='3' via add_init_script when testing the prompt. localhost:5055 is reachable from browser_automation."
+}
