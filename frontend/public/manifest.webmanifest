@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "My Boat Prep",
+  "short_name": "Boat Prep",
+  "description": "Marine checklists, Boat Inventory, Ship's Log and Mayday / Pan-Pan scripts that work offline at sea.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b192c",
+  "theme_color": "#0b192c",
+  "categories": ["utilities", "navigation"],
+  "icons": [
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

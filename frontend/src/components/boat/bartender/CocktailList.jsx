@@ -55,7 +55,7 @@ export const CocktailList = ({ items, readOnly, onToggle, onDelete, onRemix, pro
         {!items.length && <li className="rounded-lg border-[1.5px] border-dashed border-[var(--line)] p-4 text-sm text-[var(--muted)]" data-testid="cocktail-empty">No cocktails yet.</li>}
       </ul>
       {!readOnly && (
-        <button type="button" className="btn-solid h-12 justify-center gap-2" onClick={onRemix} data-testid="cocktail-remix-btn"><Martini className="h-4 w-4" /> Ask the Magic Bartender again</button>
+        <button type="button" className="btn-solid h-12 justify-center gap-2" onClick={onRemix} data-needs-signal="note" data-testid="cocktail-remix-btn"><Martini className="h-4 w-4" /> Ask the Magic Bartender again</button>
       )}
       <MissingToProvisionsDialog open={shopping} missing={missing} provisions={provisions} onClose={() => setShopping(false)}
         onConfirm={(names) => { if (onAddProvisions(names)) setShopping(false); }} />

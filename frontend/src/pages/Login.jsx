@@ -1,6 +1,4 @@
 import { Link, Navigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
 import { Anchor, RefreshCw, WifiOff } from "lucide-react";
 import { UPDATED_PARAM } from "@/lib/appUpdate";
 import { BrandMark } from "@/components/boat/Header";
@@ -8,7 +6,6 @@ import { useAuth } from "@/context/AuthContext";
 import { OAUTH_STATE_KEY } from "@/components/auth/GoogleCallback";
 import { PasswordForm } from "@/components/auth/PasswordForm";
 import { CompanyFooter } from "@/components/legal/CompanyFooter";
-import { First5000Banner } from "@/components/boat/First5000Banner";
 
 const signIn = () => {
   const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -33,8 +30,6 @@ const GoogleG = () => (
 
 export default function Login() {
   const { user } = useAuth();
-  const [launchFree, setLaunchFree] = useState(false);
-  useEffect(() => { api.get("/payments/offer/public").then(({ data }) => setLaunchFree(!!data.first200)).catch(() => {}); }, []);
   if (user) return <Navigate to="/" replace />;
   const online = navigator.onLine;
   const updated = new URLSearchParams(window.location.search).has(UPDATED_PARAM);
@@ -46,7 +41,6 @@ export default function Login() {
         <p className="max-w-sm text-base text-[var(--muted)]">
           Checklists, Ship&apos;s Log and Mayday scripts for skippers. Works at sea with no signal.
         </p>
-        <First5000Banner variant="login" />
         {updated && (
           <p className="flex items-start gap-2 rounded-lg bg-sky-50 px-4 py-3 text-sm font-bold text-[var(--navy)]" role="status" data-testid="login-updated-note">
             <RefreshCw className="mt-0.5 h-4 w-4 shrink-0" /> My Boat Prep has been updated. Please sign in again. Any changes not yet saved are kept on this phone and save once you&apos;re signed in.
@@ -66,7 +60,7 @@ export default function Login() {
         <p className="text-xs text-[var(--muted)]" data-testid="login-terms-note">By signing in you agree to the <Link to="/terms" className="font-bold text-[var(--blue)] underline" data-testid="login-terms-link">Terms of Service</Link>.</p>
       </section>
       <div className="flex flex-col gap-4">
-        <p className="flex items-center gap-2 text-xs text-[var(--muted)]" data-testid="login-pricing-note"><Anchor className="h-3.5 w-3.5" /> {launchFree ? "Every Pro feature is free during the FIRST200 launch." : "Free plan includes ads. Go Pro for NZD 49.99 a year."}</p>
+        <p className="flex items-center gap-2 text-xs text-[var(--muted)]" data-testid="login-pricing-note"><Anchor className="h-3.5 w-3.5" /> Free plan includes ads. Go Pro for NZD 49.99 a year.</p>
         <CompanyFooter />
       </div>
     </main>

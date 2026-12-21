@@ -71,7 +71,7 @@ const BatchRow = ({ onBatch, help, glow = false }) => {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-1 flex items-stretch gap-2" data-testid="inventory-batch-row">
-      <button type="button" onClick={onBatch} className={`btn-ghost h-10 !min-h-0 flex-1 justify-center gap-1.5 px-3 text-[13px] ${glow ? "mbp-glow" : ""}`} data-testid="inventory-batch-zone-btn">
+      <button type="button" onClick={onBatch} className={`btn-ghost h-10 !min-h-0 flex-1 justify-center gap-1.5 px-3 text-[13px] ${glow ? "mbp-glow" : ""}`} data-needs-signal="note" data-testid="inventory-batch-zone-btn">
         <Sparkles className="h-4 w-4 shrink-0" /> Batch Magic Scan A Zone...
       </button>
       {help?.length > 0 && (
@@ -101,7 +101,7 @@ const AddArea = ({ onAdd, onBatch, batchHelp, batchGlow = false, placeholder = "
           aria-label="Cupboard, box or folder name" className="field-input h-12 min-w-0 flex-1 !px-3 placeholder:text-[12.5px]" data-testid="inventory-add-area-input" />
         <button type="submit" className="btn-solid h-12 w-11 shrink-0 sm:w-12 justify-center p-0" aria-label="Add cupboard" data-testid="inventory-add-area-btn"><Plus className="h-5 w-5" /></button>
         {onBatch && <button type="button" onClick={onBatch} className="btn-solid h-12 w-12 shrink-0 sm:w-14 justify-center gap-0 p-0" aria-label="Batch Magic Scan: add several cupboards with photos" title="Batch Magic Scan"
-          data-testid="inventory-batch-scan-btn"><Plus className="-mr-1.5 h-5 w-5" /><Plus className="h-5 w-5" /></button>}
+          data-needs-signal data-testid="inventory-batch-scan-btn"><Plus className="-mr-1.5 h-5 w-5" /><Plus className="h-5 w-5" /></button>}
       </div>
       {error && <p className="text-sm font-semibold text-[var(--red)]" data-testid="inventory-add-area-error">{error}</p>}
       {onBatch && <BatchRow onBatch={onBatch} help={batchHelp} glow={batchGlow} />}

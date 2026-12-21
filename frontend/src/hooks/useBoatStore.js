@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { applyTemplates, freshState, migrateState, stamp } from "@/lib/defaults";
 import { autoTypeData } from "@/lib/mpa";
 import { reportSync } from "@/lib/appUpdate";
+import { idbClearPrefix, idbJson, idbSet } from "@/lib/localDb";
 
 const STATE_KEY = "mbp_state_v3";
 const OUTBOX_KEY = "mbp_outbox_v3";
@@ -18,6 +19,7 @@ const claimLocal = (userId) => {
   const owner = localStorage.getItem(OWNER_KEY);
   if (owner && owner !== userId) {
     Object.keys(localStorage).filter((k) => k.startsWith(STATE_KEY) || k.startsWith(OUTBOX_KEY) || k.startsWith("mbp_boat")).forEach((k) => localStorage.removeItem(k));
+    idbClearPrefix([STATE_KEY]);
   }
   localStorage.setItem(OWNER_KEY, userId);
   return userId;
@@ -27,6 +29,14 @@ export const claimDevice = claimLocal;
 
 const loadLocal = (boatId) => {
   try { return migrateState(JSON.parse(localStorage.getItem(stateKey(boatId)))); } catch { return null; }
+};
+
+// Each change is kept twice on this phone: IndexedDB (room for big inventories) and localStorage (read instantly on open).
+// A full localStorage drops its copy, so the IndexedDB one is used next time.
+export const saveLocal = (boatId, state) => {
+  const json = JSON.stringify(state);
+  idbSet(stateKey(boatId), json);
+  try { localStorage.setItem(stateKey(boatId), json); } catch { localStorage.removeItem(stateKey(boatId)); }
 };
 
 export const serverToState = (data) => {
@@ -69,8 +79,10 @@ export default function useBoatStore(userId, boatEntry) {
   const online = browserOnline && reachable && !manualOffline;
   const onlineRef = useRef(online);
   onlineRef.current = online;
+  // Without a localStorage copy, nothing is saved until the IndexedDB copy has been checked (so it isn't overwritten).
+  const ready = useRef(hadLocal.current);
 
-  useEffect(() => { localStorage.setItem(stateKey(boatId), JSON.stringify(state)); }, [state, boatId]);
+  useEffect(() => { if (ready.current) saveLocal(boatId, state); }, [state, boatId]);
   useEffect(() => { localStorage.setItem(outboxKey(boatId), String(pending)); }, [pending, boatId]);
   useEffect(() => { localStorage.setItem(MANUAL_OFFLINE_KEY, manualOffline ? "1" : "0"); }, [manualOffline]);
   useEffect(() => { reportSync(pending, online); }, [pending, online]);
@@ -85,19 +97,41 @@ export default function useBoatStore(userId, boatEntry) {
   }, []);
 
   useEffect(() => {
-    if (!navigator.onLine || manualOffline || pendingRef.current > 0) return;
-    api.get("/me/boat", { params }).then(({ data }) => {
-      setRole(data.role || "owner");
-      setLoaded(true);
-      if (pendingRef.current > 0) return;
-      if (!hadLocal.current || data.updated_at > stateRef.current.updated_at) setState(serverToState(data));
-    }).catch((e) => {
-      if (e.response?.status !== 404) { setLoaded(hadLocal.current); if (!e.response) setReachable(false); return; }
-      setPending((p) => Math.max(p, 1));
-      setLoaded(true);
-      // Brand-new skipper: start the built-in lists from the admin's master templates.
-      if (!hadLocal.current && boatId === "main") api.get("/templates").then(({ data }) => mutate((s) => applyTemplates(s, data.templates))).catch(() => {});
-    });
+    let alive = true;
+    const start = async () => {
+      if (!hadLocal.current) {
+        // No room left in localStorage last time: carry on from the IndexedDB copy.
+        let saved = null;
+        try { saved = migrateState(await idbJson(stateKey(boatId))); } catch { saved = null; }
+        if (!alive) return;
+        if (saved && editsRef.current === 0) {
+          hadLocal.current = true;
+          stateRef.current = saved;
+          setState(saved);
+          if (!navigator.onLine || localStorage.getItem(MANUAL_OFFLINE_KEY) === "1" || pendingRef.current > 0) setLoaded(true);
+        }
+        ready.current = true;
+        saveLocal(boatId, stateRef.current);
+      }
+      fetchCloud();
+    };
+    const fetchCloud = () => {
+      if (!navigator.onLine || manualOffline || pendingRef.current > 0) return;
+      api.get("/me/boat", { params }).then(({ data }) => {
+        setRole(data.role || "owner");
+        setLoaded(true);
+        if (pendingRef.current > 0) return;
+        if (!hadLocal.current || data.updated_at > stateRef.current.updated_at) setState(serverToState(data));
+      }).catch((e) => {
+        if (e.response?.status !== 404) { setLoaded(hadLocal.current); if (!e.response) setReachable(false); return; }
+        setPending((p) => Math.max(p, 1));
+        setLoaded(true);
+        // Brand-new skipper: start the built-in lists from the admin's master templates.
+        if (!hadLocal.current && boatId === "main") api.get("/templates").then(({ data }) => mutate((s) => applyTemplates(s, data.templates))).catch(() => {});
+      });
+    };
+    start();
+    return () => { alive = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

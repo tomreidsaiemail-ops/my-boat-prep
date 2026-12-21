@@ -143,7 +143,7 @@ export const BoatDetails = ({ boat, onChange, onOrganise, onHome, homeName = "Bo
       {onTrip && <button type="button" onClick={onTrip} className={magicIcon} title="Trip Planning" aria-label="Trip Planning" data-testid="boat-details-trip-btn"><Luggage className="h-5 w-5" /></button>}
       {onSearch && <button type="button" onClick={onSearch} className={magicIcon} title="Search Boat Inventory" aria-label="Search Boat Inventory" data-testid="boat-details-search-btn"><Search className="h-5 w-5" /></button>}
       {!admin && onFish && <button type="button" onClick={onFish} className={magicIcon} title="Magic Fish Whisperer" aria-label="Magic Fish Whisperer" data-testid="boat-details-fish-btn"><Fish className="h-5 w-5" /></button>}
-      {!admin && onBartender && <button type="button" onClick={onBartender} className={magicIcon} title="Magic Bartender" aria-label="Magic Bartender" data-testid="boat-details-bartender-btn"><Martini className="h-5 w-5" /></button>}
+      {!admin && onBartender && <button type="button" onClick={onBartender} className={magicIcon} title="Magic Bartender" aria-label="Magic Bartender" data-needs-signal data-testid="boat-details-bartender-btn"><Martini className="h-5 w-5" /></button>}
     </div>
     {findOn && <p className={GUIDE_BOX} data-testid="find-guide-search-hint">{findHint}</p>}
   </>);

@@ -176,3 +176,7 @@ body.training-finish .mbp-dialog { top: calc((100vh - max(50vh, 260px) + var(--m
 .training-hl { background-color: #bbf7d0 !important; box-shadow: inset 0 0 0 3px #16a34a !important; color: var(--navy) !important; animation: training-hl-pulse 1.6s ease-in-out infinite; }
 .training-hl * { color: var(--navy) !important; }
 @keyframes training-hl-pulse { 50% { background-color: #86efac; } }
+
+/* No signal: Magic (AI) buttons grey out and say so; the offline banner explains. */
+body.mbp-offline [data-needs-signal] { opacity: .45; filter: grayscale(1); pointer-events: none; cursor: not-allowed; }
+body.mbp-offline [data-needs-signal="note"]::after { content: "needs signal"; margin-left: .4rem; border-radius: 9999px; background: var(--navy); color: #fff; padding: 1px 6px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }

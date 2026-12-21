@@ -124,12 +124,12 @@ export const InventoryArea = ({ area, readOnly, onAdd, onToggle, onEditItem, onD
           {!readOnly && !query && onScan && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--line)] px-3 py-3" data-testid={`inventory-scan-panel-${area.id}`}>
               <span className="text-sm font-bold text-[var(--navy)]" data-testid={`inventory-scan-help-${area.id}`}>Save time adding items:</span>
-              <label className={`btn-ghost h-11 cursor-pointer px-3 text-sm ${scanning ? "pointer-events-none opacity-60" : ""}`} data-testid={`inventory-scan-btn-${area.id}`}>
+              <label className={`btn-ghost h-11 cursor-pointer px-3 text-sm ${scanning ? "pointer-events-none opacity-60" : ""}`} data-needs-signal="note" data-testid={`inventory-scan-btn-${area.id}`}>
                 {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {scanning ? "Scanning..." : "Upload image for Magic Scan..."}
                 <input type="file" accept="image/*" className="hidden" disabled={scanning} onChange={(e) => onScan(e)} data-testid={`inventory-scan-input-${area.id}`} />
               </label>
               {coach?.scan && <p className="basis-full rounded-md bg-yellow-200 px-2.5 py-2 text-sm font-bold text-[var(--navy)]" data-testid={`inventory-scan-coach-${area.id}`}>If this is your first Magic Scan, take a photo of a cutlery drawer or a group of objects, then click &quot;Upload image for Magic Scan&quot;.</p>}
-              {onScanPhotos && <button type="button" className="btn-ghost h-11 px-3 text-sm" disabled={scanning} onClick={onScanPhotos} data-testid={`inventory-scan-photos-btn-${area.id}`}><Sparkles className="h-4 w-4" /> Magic Scan its {(area.photos || [area.photo]).filter(Boolean).length > 1 ? `${(area.photos || []).length} photos` : "photo"}</button>}
+              {onScanPhotos && <button type="button" className="btn-ghost h-11 px-3 text-sm" disabled={scanning} onClick={onScanPhotos} data-needs-signal="note" data-testid={`inventory-scan-photos-btn-${area.id}`}><Sparkles className="h-4 w-4" /> Magic Scan its {(area.photos || [area.photo]).filter(Boolean).length > 1 ? `${(area.photos || []).length} photos` : "photo"}</button>}
             </div>
           )}
           {total === 0 && !subCount && <p className="border-t border-[var(--line)] px-3 py-3 text-sm text-[var(--muted)]" data-testid={`inventory-area-empty-${area.id}`}>Nothing listed in here yet.</p>}

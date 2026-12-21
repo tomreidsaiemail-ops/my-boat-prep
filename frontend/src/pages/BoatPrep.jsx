@@ -111,6 +111,7 @@ import { boatTone } from "@/components/boat/BoatPhoto";
 import { BoatDetails } from "@/components/boat/BoatDetails";
 import { ActionBar, ValidationBar } from "@/components/boat/ActionBar";
 import { SyncBanner } from "@/components/boat/SyncBanner";
+import { InstallPrompt } from "@/components/boat/InstallPrompt";
 import { ListSelector } from "@/components/boat/ListSelector";
 import { CrewOrganiseButton, OrganiseDialog } from "@/components/boat/OrganiseDialog";
 import useListCategories from "@/hooks/useListCategories";
@@ -251,6 +252,8 @@ export default function BoatPrep({ boatId, boats }) {
   const premium = !!user.premium;
   const needPro = (reason) => { if (premium) return true; askUpgrade(reason); return false; };
   const { state, mutate, pending, online, goOffline, goOnline, emailLog, crew, loaded } = useBoatStore(user.user_id, boats.current);
+  // No signal: Magic buttons marked data-needs-signal grey out (App.css).
+  useEffect(() => { document.body.classList.toggle("mbp-offline", !online); return () => document.body.classList.remove("mbp-offline"); }, [online]);
   const crewPro = crew && !!boats.current.owner_pro;
   const syncOn = useFeature("sync_stores");
   const onBoard = useOnBoardCrew(boats.current.boat_id, online, !crew);
@@ -1647,6 +1650,7 @@ export default function BoatPrep({ boatId, boats }) {
         onTransfer={crew || boats.current.model || boats.current.charter || notFor("sell") ? undefined : startTransfer} onRequestTransfer={notFor("sell") ? undefined : () => setDialog({ type: "requestTransfer" })}
         onMayday={() => openDistress("mayDay")} onPanPan={() => openDistress("panPan")} distressReady={radioReady} onDistressSetup={crew || boats.current.model ? undefined : () => setMaydaySetup(true)} />
       <SyncBanner online={online} pending={pending} />
+      <InstallPrompt />
       <ShoreAlertBar sa={shoreAlert} />
       {shopBar && <ShoppingAheadBar />}
       <AshorePrompt boat={boats.current} tracking={shoreTrack.tracking} stopAt={shoreTrack.stopAt} online={online} />

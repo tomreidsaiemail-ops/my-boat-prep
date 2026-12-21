@@ -78,7 +78,7 @@ export const BartenderDialog = ({ open, boatId, areas, kids = 0, online, helpIte
         <AreaExtras areas={areas} onFlag={onFlag} onBatchScan={onBatchScan} busy={busy} photoItems={photoItems} usePhoto={usePhoto} setUsePhoto={setUsePhoto} summary={summary} />
         <div className="flex gap-2">
           <button type="button" className="btn-ghost h-12 flex-1" onClick={close} disabled={busy} data-testid="bartender-cancel-btn">Cancel</button>
-          <button type="button" className="btn-solid h-12 flex-1 gap-2 disabled:opacity-40" onClick={mix} disabled={busy || photo?.status === "scanning" || !ingredients.length} data-testid="bartender-mix-btn">
+          <button type="button" className="btn-solid h-12 flex-1 gap-2 disabled:opacity-40" onClick={mix} disabled={busy || photo?.status === "scanning" || !ingredients.length} data-needs-signal="note" data-testid="bartender-mix-btn">
             {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Mixing...</> : <><Martini className="h-4 w-4" /> Mix my cocktails</>}
           </button>
         </div>

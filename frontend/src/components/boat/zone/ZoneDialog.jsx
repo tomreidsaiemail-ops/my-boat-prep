@@ -145,7 +145,7 @@ export const ZoneDialog = ({ zone, boat, online, areaCount = 0, rows, renderArea
         <Checklist zone={zone} open={!photos.length} testId={`${t}-checklist`} />
         <AddPhotos zone={zone} busy={busy} onFiles={upload} t={t} />
         {photos.length > 0 && (
-          <button type="button" className="btn-solid min-h-12 justify-center gap-2" disabled={!!busy} onClick={() => onScan(zone)} data-testid={`${t}-scan-btn`}>
+          <button type="button" className="btn-solid min-h-12 justify-center gap-2" disabled={!!busy} onClick={() => onScan(zone)} data-needs-signal="note" data-testid={`${t}-scan-btn`}>
             <ScanLine className="h-5 w-5" /> Scan {zone.label} cupboards
           </button>
         )}

@@ -111,7 +111,7 @@ export const BatchZonePrompt = ({ open, zones, counts = {}, onZone, onWholeBoat,
               })}
             </div>
             {go && isGalley(pick) && <p className={GUIDE_BOX} data-testid="batch-zone-prompt-go-hint">Click &quot;Batch Magic Scan {pick.label} – {pick.colour}&quot; to continue...</p>}
-            <button type="button" className={`btn-solid h-11 justify-center gap-2 text-sm ${go ? "mbp-glow" : ""}`} disabled={!pick} onClick={() => onZone(pick, walk && isGalley(pick))} data-testid="batch-zone-prompt-scan-btn">
+            <button type="button" className={`btn-solid h-11 justify-center gap-2 text-sm ${go ? "mbp-glow" : ""}`} disabled={!pick} onClick={() => onZone(pick, walk && isGalley(pick))} data-needs-signal="note" data-testid="batch-zone-prompt-scan-btn">
               <Sparkles className="h-4 w-4" /> {pick ? `Batch Magic Scan ${pick.label} – ${pick.colour}` : "Pick a zone to scan"}
             </button>
             <button type="button" className="btn-ghost h-10 justify-center text-sm" onClick={() => setWhole(true)} data-testid="batch-zone-prompt-whole-btn">Scan the whole boat instead</button>

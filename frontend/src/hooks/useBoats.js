@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { boatParams, claimDevice, outboxKey, stateKey } from "@/hooks/useBoatStore";
+import { boatParams, claimDevice, outboxKey, saveLocal, stateKey } from "@/hooks/useBoatStore";
 import { copyBoatState } from "@/lib/defaults";
+import { idbDel, idbJson } from "@/lib/localDb";
 
 const LIST_KEY = "mbp_boats";
 export const ACTIVE_KEY = "mbp_boats_active";
@@ -59,10 +60,10 @@ export default function useBoats(userId) {
   // Changes made offline on a boat you've since switched away from still reach the cloud.
   useEffect(() => {
     if (!online) return;
-    boats.filter((b) => b.key !== current && unsynced(b.key) && !flushing.current.has(b.key)).forEach((b) => {
-      const st = read(stateKey(b.key), null);
-      if (!st) return;
+    boats.filter((b) => b.key !== current && unsynced(b.key) && !flushing.current.has(b.key)).forEach(async (b) => {
       flushing.current.add(b.key);
+      const st = read(stateKey(b.key), null) || await idbJson(stateKey(b.key));
+      if (!st) { flushing.current.delete(b.key); return; }
       api.put("/me/boat", st, { params: boatParams(b), timeout: 10000 })
         .then(() => localStorage.setItem(outboxKey(b.key), "0")).catch(() => {})
         .finally(() => flushing.current.delete(b.key));
@@ -80,7 +81,7 @@ export default function useBoats(userId) {
   const add = useCallback((fromState, vessel) => {
     if (!vessel?.trim()) return;
     const id = `b${Date.now().toString(36)}`;
-    localStorage.setItem(stateKey(id), JSON.stringify(copyBoatState(fromState, vessel)));
+    saveLocal(id, copyBoatState(fromState, vessel));
     localStorage.setItem(outboxKey(id), "1");
     localStorage.setItem(`mbp_boat_new_${id}`, "1");
     setBoats((list) => [...list, withKey({ boat_id: id, vessel })]);
@@ -95,6 +96,7 @@ export default function useBoats(userId) {
     }
     localStorage.removeItem(stateKey(b.key));
     localStorage.removeItem(outboxKey(b.key));
+    idbDel(stateKey(b.key));
     setBoats((list) => list.filter((x) => x.key !== b.key));
   }, []);
 
@@ -102,6 +104,7 @@ export default function useBoats(userId) {
   const forget = useCallback((b) => {
     localStorage.removeItem(stateKey(b.key));
     localStorage.removeItem(outboxKey(b.key));
+    idbDel(stateKey(b.key));
     setBoats((list) => { const rest = list.filter((x) => x.key !== b.key); setActiveId((rest[0] || MAIN[0]).key); return rest.length ? rest : MAIN.map(withKey); });
   }, []);
 
