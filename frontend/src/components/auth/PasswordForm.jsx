@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { api, apiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { countSignIn } from "@/lib/install";
 
 const Input = ({ id, label, ...props }) => (
   <label htmlFor={id} className="flex flex-col gap-1">
@@ -45,7 +46,7 @@ export const PasswordForm = () => {
     try {
       const { data } = await api.post(register ? "/auth/register" : "/auth/login", register ? form : { email: form.email, password: form.password });
       if (data.verify) setVerify(data.email);
-      else setUser(data);
+      else { countSignIn(); setUser(data); }
     } catch (err) {
       setError(apiError(err));
     } finally {
@@ -87,7 +88,7 @@ const EmailCodeForm = ({ email, onBack }) => {
     setBusy("check");
     setError("");
     setInfo("");
-    try { const { data } = await api.post("/auth/verify-email", { email, code }); setUser(data); }
+    try { const { data } = await api.post("/auth/verify-email", { email, code }); countSignIn(); setUser(data); }
     catch (err) { setError(apiError(err)); } finally { setBusy(""); }
   };
   const resend = async () => {

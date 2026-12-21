@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { countSignIn } from "@/lib/install";
 
 export const OAUTH_STATE_KEY = "mbp_oauth_state";
 
@@ -24,7 +25,7 @@ export const GoogleCallback = () => {
     if (!code || !expected || params.get("state") !== expected) return fail("Sign-in expired, please try again");
     // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
     api.post("/auth/google", { code, redirect_uri: `${window.location.origin}/auth/google` })
-      .then(({ data }) => { setUser(data); navigate("/", { replace: true }); })
+      .then(({ data }) => { countSignIn(); setUser(data); navigate("/", { replace: true }); })
       .catch((e) => fail(e.response?.data?.detail || "Sign-in failed, please try again"));
   }, [params, navigate, setUser]);
 

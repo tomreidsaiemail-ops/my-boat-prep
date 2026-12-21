@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRightLeft, FileDown, FileSpreadsheet, FileText, FileUp, Files, Fish, Lock, RotateCcw, Inbox, HelpCircle, Martini, Menu, MessageSquarePlus, QrCode, RefreshCw, ShoppingBasket, TableProperties } from "lucide-react";
+import { ArrowRightLeft, Download, FileDown, FileSpreadsheet, FileText, FileUp, Files, Fish, Lock, RotateCcw, Inbox, HelpCircle, Martini, Menu, MessageSquarePlus, QrCode, RefreshCw, ShoppingBasket, TableProperties } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FeedbackDialog } from "@/components/boat/FeedbackDialog";
 import { ShareAppDialog } from "@/components/boat/ShareAppDialog";
+import { InstallDialog } from "@/components/boat/InstallDialog";
 import { Cascade, HelpDialog, HelpSubMenu, helpMenuItems } from "@/components/boat/HelpMenu";
 import { useMenuOpen } from "@/lib/glow";
 
@@ -11,6 +12,7 @@ export const AppMenu = ({ onOpenFaq, onBartender, onFish, onShopScan, onSyncStor
   const navigate = useNavigate();
   const [feedback, setFeedback] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [help, setHelp] = useState(null);
   const [open, setOpen] = useState(false);
   useMenuOpen("menu", setOpen);
@@ -52,11 +54,13 @@ export const AppMenu = ({ onOpenFaq, onBartender, onFish, onShopScan, onSyncStor
           <DropdownMenuItem onSelect={onOpenFaq} data-testid="app-menu-faq-item"><HelpCircle className="mr-2 h-4 w-4" />FAQ</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setFeedback(true)} data-testid="app-menu-feedback-item"><MessageSquarePlus className="mr-2 h-4 w-4" />Submit feedback...</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setSharing(true)} data-testid="app-menu-share-item"><QrCode className="mr-2 h-4 w-4" />Share the app</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setInstalling(true)} data-testid="app-menu-install-item"><Download className="mr-2 h-4 w-4" />Install App...</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => navigate("/terms")} data-testid="app-menu-terms-item"><FileText className="mr-2 h-4 w-4" />Terms of Service</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} />
       <ShareAppDialog open={sharing} onClose={() => setSharing(false)} />
+      <InstallDialog open={installing} onClose={() => setInstalling(false)} />
       <HelpDialog help={help} onClose={() => setHelp(null)} />
     </>
   );
