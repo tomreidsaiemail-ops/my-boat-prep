@@ -43,6 +43,19 @@ class RestoreIn(BaseModel):
     to_trip_id: TripId
 
 
+# A skipper's comment on one leg of an archived trip; log_id: its Ship's Log entry (kept by the app), when logged.
+class CommentIn(BaseModel):
+    leg: int = Field(ge=0, le=500)
+    text: str = Field(min_length=1, max_length=2000)
+    at: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+    log: bool = True
+    log_id: int | None = None
+
+
+CommentPath = Annotated[str, Path(pattern=r"^[a-f0-9-]{36}$")]
+MAX_COMMENTS = 500
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -139,7 +152,45 @@ async def get_archive(boat_id: BoatPath, archive_id: ArchivePath, user: dict = D
     a = await _get(user, boat_id, archive_id)
     return {**_summary(a), "description": a.get("description", ""), "items": a["items"], "details": a["details"], "notes": a.get("notes", ""), "path": a["path"],
             "crew": [{"name": c["name"], "roles": c["roles"], "rsvp": (c.get("rsvp") or {}).get("status") if isinstance(c.get("rsvp"), dict) else c.get("rsvp")} for c in a["crew"]],
-            "invites": [{"name": i.get("name", ""), "email": i.get("email", "")} for i in a.get("invites") or []]}
+            "invites": [{"name": i.get("name", ""), "email": i.get("email", "")} for i in a.get("invites") or []], "comments": a.get("comments") or []}
+
+
+def _text(payload: CommentIn) -> str:
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Type a comment first")
+    return text
+
+
+@router.post("/boats/{boat_id}/trip-archives/{archive_id}/comments")
+async def add_comment(boat_id: BoatPath, archive_id: ArchivePath, payload: CommentIn, user: dict = Depends(get_current_user)):
+    a = await _get(user, boat_id, archive_id)
+    if len(a.get("comments") or []) >= MAX_COMMENTS:
+        raise HTTPException(status_code=400, detail="This archived trip has as many comments as it can hold")
+    now = _now().isoformat()
+    c = {"id": str(uuid.uuid4()), **payload.model_dump(), "text": _text(payload), "created_at": now, "updated_at": now}
+    await db.trip_archives.update_one({"owner_id": user["user_id"], "boat_id": boat_id, "archive_id": archive_id}, {"$push": {"comments": c}})
+    return c
+
+
+@router.put("/boats/{boat_id}/trip-archives/{archive_id}/comments/{comment_id}")
+async def edit_comment(boat_id: BoatPath, archive_id: ArchivePath, comment_id: CommentPath, payload: CommentIn, user: dict = Depends(get_current_user)):
+    fields = {**payload.model_dump(), "text": _text(payload), "updated_at": _now().isoformat()}
+    q = {"owner_id": user["user_id"], "boat_id": boat_id, "archive_id": archive_id, "comments.id": comment_id}
+    res = await db.trip_archives.update_one(q, {"$set": {f"comments.$.{k}": v for k, v in fields.items()}})
+    if not res.matched_count:
+        raise HTTPException(status_code=404, detail="That comment isn't here any more")
+    a = await _get(user, boat_id, archive_id)
+    return next(c for c in a["comments"] if c["id"] == comment_id)
+
+
+@router.delete("/boats/{boat_id}/trip-archives/{archive_id}/comments/{comment_id}")
+async def delete_comment(boat_id: BoatPath, archive_id: ArchivePath, comment_id: CommentPath, user: dict = Depends(get_current_user)):
+    q = {"owner_id": user["user_id"], "boat_id": boat_id, "archive_id": archive_id}
+    res = await db.trip_archives.update_one({**q, "comments.id": comment_id}, {"$pull": {"comments": {"id": comment_id}}})
+    if not res.modified_count:
+        raise HTTPException(status_code=404, detail="That comment isn't here any more")
+    return {"ok": True}
 
 
 async def _crew_back(user: dict, boat_id: str, a: dict, to: str, rsvp: bool):

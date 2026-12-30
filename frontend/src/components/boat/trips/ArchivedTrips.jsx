@@ -60,7 +60,7 @@ export const ArchivedTrips = ({ trips, listName, online, onArchive, busy, point 
             {list.map((a) => <Row key={a.archive_id} a={a} fresh={a.archive_id === fresh} onView={setView} onRestore={trips.restore} onSimilar={(x) => trips.similarCheck(x) && setSimilar(x)} />)}
           </ul>)}
       {similar && <SimilarTripDialog archive={similar} load={trips.load} onCreate={(depart, name) => trips.similar(similar, depart, name)} onClose={() => setSimilar(null)} />}
-      {view && <ArchivedTripDialog summary={view} load={trips.load} onRestore={trips.restore} onDelete={trips.remove} onClose={() => setView(null)} />}
+      {view && <ArchivedTripDialog summary={view} load={trips.load} onRestore={trips.restore} onDelete={trips.remove} onComment={trips.comments} onClose={() => setView(null)} />}
     </section>
   );
 };

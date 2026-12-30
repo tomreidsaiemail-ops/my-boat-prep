@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { api, apiError } from "@/lib/api";
 import { openList } from "@/lib/trips";
 import { addLogEntry, archivePayload, finishedTrip, removeLogEntry, resetTrip, restoreTarget, restoreTrip, similarTarget, similarTrip, snoozeTrip } from "@/lib/tripArchive";
+import { dropCommentLog, putCommentLog } from "@/lib/legComments";
 
 // Archived trips for the skipper's boat: the finished-trip prompt, archive + Undo, restore and delete.
 export default function useTripArchives({ boat, state, mutate, online, enabled }) {
@@ -105,5 +106,34 @@ export default function useTripArchives({ boat, state, mutate, online, enabled }
   const closeAsk = () => { if (ask && !ask.manual) snoozeTrip(boat.key, ask.id); setAsk(null); };
   const confirmAsk = () => { const { id, mail } = ask; setAsk(null); return archive(id, mail); };
 
-  return { archives, ask, busy, askArchive, closeAsk, confirmAsk, setMail, restore, similar, similarCheck, remove, load: (id) => api.get(`${base}/${id}`).then(({ data }) => data) };
+  // Leg comments on an archived trip (legs: its planned legs); a logged comment keeps a matching Ship's Log entry.
+  const comments = {
+    save: async (a, legs, c, old = null) => {
+      const log_id = c.log ? old?.log_id || Date.now() : null;
+      const url = `${base}/${a.archive_id}/comments`;
+      try {
+        const { data } = old ? await api.put(`${url}/${old.id}`, { ...c, log_id }) : await api.post(url, { ...c, log_id });
+        mutate((s) => {
+          const t = old?.log_id && !log_id ? dropCommentLog(s, old.log_id) : s;
+          return log_id ? putCommentLog(t, { id: log_id, legs, n: data.leg, text: data.text, at: data.at }) : t;
+        });
+        return data;
+      } catch (e) {
+        toast.error(apiError(e, "Couldn't save the comment. Check your signal and try again"));
+        return null;
+      }
+    },
+    remove: async (a, c) => {
+      try {
+        await api.delete(`${base}/${a.archive_id}/comments/${c.id}`);
+        if (c.log_id) mutate((s) => dropCommentLog(s, c.log_id));
+        return true;
+      } catch (e) {
+        toast.error(apiError(e, "Couldn't delete the comment. Check your signal and try again"));
+        return false;
+      }
+    },
+  };
+
+  return { archives, ask, busy, askArchive, closeAsk, confirmAsk, setMail, restore, similar, similarCheck, remove, comments, load: (id) => api.get(`${base}/${id}`).then(({ data }) => data) };
 }
