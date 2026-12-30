@@ -4,10 +4,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ConfirmDelete } from "@/components/boat/ConfirmDelete";
 import { ShoreMap } from "@/components/boat/shore/ShoreMap";
 import { StopsMap } from "@/components/boat/navigator/StopsMap";
-import { firstLeg } from "@/components/boat/navigator/PlannedRouteView";
 import { arriveType } from "@/components/boat/navigator/ArriveType";
 import { when } from "@/lib/routeNotes";
 import { statLine } from "@/lib/tripArchive";
+import { archiveLegs } from "@/lib/legComments";
 import { LegComments } from "@/components/boat/trips/LegComments";
 
 const Section = ({ title, children, testId }) => (
@@ -18,11 +18,7 @@ const Section = ({ title, children, testId }) => (
 );
 
 // Leg 1 is the Route Plan START and DESTINATION, then each planned leg.
-const planLegs = (a) => {
-  const d = a.details || {};
-  const w = d.weather || {};
-  return [firstLeg(d.route_start || "", d.route_dest || "", w), ...(w.legs || [])].filter((l) => l.route_start || l.route_dest || l.depart_at);
-};
+const planLegs = (a) => archiveLegs(a.details || {});
 const tripLines = (a) => {
   const w = a.details?.weather || {};
   return [["Event", w.event_name], ["Why we're going", w.why]].filter(([, v]) => String(v || "").trim());
@@ -35,6 +31,7 @@ const LegCard = ({ l, n, comments }) => (
     {l.finish_at && <p><b>Estimated finish:</b> {when(l.finish_at)}</p>}
     {l.actual_finish_at && <p><b>Actual finish:</b> {when(l.actual_finish_at)}</p>}
     {arriveType(l.arrive_type) && <p><b>Arriving:</b> {arriveType(l.arrive_type).label}</p>}
+    {l.note && <p className="whitespace-pre-line break-words" data-testid={`archived-trip-leg-${n + 1}-note`}><b>Leg comment:</b> {l.note}</p>}
     {comments && <LegComments n={n} leg={l} list={comments.list.filter((c) => c.leg === n)} save={comments.save} remove={comments.remove} />}
   </div>
 );

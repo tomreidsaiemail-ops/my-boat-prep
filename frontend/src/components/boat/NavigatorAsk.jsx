@@ -135,11 +135,11 @@ export const NavigatorAsk = ({ boat, onChange, onWeather, items, online, locked,
   const early = !!guide && !reached(guide.stage, "filled");
   const leaveAt = departed || endStep ? undefined : boat.weather?.depart_at;
   const leaveToday = daysToGo(leaveAt) === "(today)";
-  // A fresh Quick Draft Plan names the trip "<Month> <yy> <first leg's destination>", e.g. "December 26 Tawa Bay".
+  // A fresh Quick Draft Plan names the trip "<Month> <day> <first leg's destination>", e.g. "January 1 Privateer Bay".
   const quickName = (first) => {
     const at = first.depart_at ? new Date(first.depart_at) : new Date();
     const d = Number.isNaN(at.getTime()) ? new Date() : at;
-    return `${d.toLocaleString("en", { month: "long" })} ${String(d.getFullYear()).slice(-2)} ${(first.route_dest || "").trim()}`.trim();
+    return `${d.toLocaleString("en", { month: "long" })} ${d.getDate()} ${(first.route_dest || "").trim()}`.trim();
   };
   const applyQuick = ([first, ...rest], fresh) => {
     if (early) guide.to("filled");

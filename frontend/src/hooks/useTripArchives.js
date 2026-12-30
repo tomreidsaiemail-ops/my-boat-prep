@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { api, apiError } from "@/lib/api";
 import { openList } from "@/lib/trips";
 import { addLogEntry, archivePayload, finishedTrip, removeLogEntry, resetTrip, restoreTarget, restoreTrip, similarTarget, similarTrip, snoozeTrip } from "@/lib/tripArchive";
-import { dropCommentLog, putCommentLog } from "@/lib/legComments";
+import { archiveLegs, dropCommentLog, logLegNotes, putCommentLog } from "@/lib/legComments";
 
 // Archived trips for the skipper's boat: the finished-trip prompt, archive + Undo, restore and delete.
 export default function useTripArchives({ boat, state, mutate, online, enabled }) {
@@ -76,9 +76,12 @@ export default function useTripArchives({ boat, state, mutate, online, enabled }
     if (underwayOn(id)) return false;
     setBusy(true);
     try {
-      const { data } = await api.post(base, { ...archivePayload(stateRef.current, id), email_shore: mail.shore !== false, email_crew: mail.crew !== false });
+      const payload = archivePayload(stateRef.current, id);
+      const { data } = await api.post(base, { ...payload, email_shore: mail.shore !== false, email_crew: mail.crew !== false });
       // A trip already grouped in its trip folder (ARRIVED with End of trip, or Quick Trip Log) gets no extra archive line.
-      mutate((s) => (s.boat.trip_ended === id ? resetTrip(s, id) : addLogEntry(resetTrip(s, id), data)));
+      // Kept leg comments go into the Ship's Log too.
+      const legs = archiveLegs(payload.details);
+      mutate((s) => logLegNotes(s.boat.trip_ended === id ? resetTrip(s, id) : addLogEntry(resetTrip(s, id), data), legs, data.archive_id));
       setArchives((l) => [data, ...(l || [])]);
       toast.success(`${data.name} archived. The wrap-up email goes out in 3 minutes unless you Undo`, { id: data.archive_id, duration: 10000, action: { label: "Undo", onClick: () => restore(data) } });
       return data;

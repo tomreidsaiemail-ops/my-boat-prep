@@ -28,6 +28,20 @@ const NowButton = ({ label, testId, onClick }) => (
   <button type="button" className="btn-ghost -mt-1 h-9 min-h-0 self-end px-3 text-xs" onClick={onClick} data-testid={testId}>{label}</button>
 );
 
+// The skipper's comment on a leg (e.g. poor holding and the contingency); Archive and log (on by default) keeps it with the
+// archived trip, logs it in the Ship's Log on archiving and brings it back on Create Similar Trip.
+const LegNote = ({ note, keep, onNote, onKeep }) => (
+  <div className="flex flex-col gap-1">
+    <label htmlFor="leg-note" className="field-label">Leg comment</label>
+    <textarea id="leg-note" value={note} onChange={(e) => onNote(e.target.value)} maxLength={1000} rows={3} className="field-input min-h-[72px] text-base normal-case tracking-normal"
+      placeholder="e.g. Holding is poor here. If the anchor drags, move to the next bay" data-testid="leg-note-input" />
+    <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+      <input type="checkbox" className="h-5 w-5" checked={keep} onChange={(e) => onKeep(e.target.checked)} data-testid="leg-note-archive" />
+      Archive and log
+    </label>
+  </div>
+);
+
 const problem = (l, end) => {
   if (!l.route_start.trim()) return "Add the START for this leg.";
   if (!l.route_dest.trim()) return "Add the DESTINATION for this leg.";
@@ -58,7 +72,7 @@ const LegForm = ({ leg, n, end, later = 0, onSave, onDelete, onDirty }) => {
     setFlash({ depart: Date.now(), finish: Date.now() });
   };
   const days = moved(leg.depart_at, l.depart_at)?.days || 0;
-  const save = () => { const why = problem(l, end); setError(why); if (!why) onSave({ ...l, route_start: l.route_start.trim(), route_dest: l.route_dest.trim() }); };
+  const save = () => { const why = problem(l, end); setError(why); if (!why) onSave({ ...l, route_start: l.route_start.trim(), route_dest: l.route_dest.trim(), ...(l.note !== undefined ? { note: l.note.trim() } : {}) }); };
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
@@ -77,6 +91,7 @@ const LegForm = ({ leg, n, end, later = 0, onSave, onDelete, onDirty }) => {
       <TideNote place={l.route_dest} pos={l.dest_pos} date={(l.finish_at || "").slice(0, 10)} testId="leg-finish-tides" noWarning />
       <NowButton label="Set Now + 2 hours" testId="leg-finish-now-btn" onClick={() => { set({ finish_at: nowPlus(120) }); focusTime("leg-finish-at"); }} />
       <ArriveType id="leg-arrive-type" value={l.arrive_type} onChange={(v) => set({ arrive_type: v })} warn={error.includes("Type")} end={end} />
+      <LegNote note={l.note || ""} keep={l.note_archive !== false} onNote={(v) => set({ note: v })} onKeep={(v) => set({ note_archive: v })} />
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm font-bold text-[var(--red)]" data-testid="leg-error">{error}</p>}
       <button type="button" className="btn-solid h-12 justify-center" onClick={save} data-testid="leg-save-btn">Save Leg {n + 1}</button>
       {onDelete && (
@@ -101,6 +116,7 @@ const LegRow = ({ leg, n, end, onEdit, onType, flash }) => (
     <div className="min-w-0 flex-1">
       <p className="break-words font-bold">Leg {n + 2}: {[leg.route_start, leg.route_dest].filter(Boolean).join(" to ")}</p>
       <p className="text-xs text-[var(--muted)]">{dmyt(leg.depart_at) || "Departure not set"} - {dmyt(leg.finish_at)} · {arriveType(leg.arrive_type)?.label}</p>
+      {leg.note && <p className="mt-0.5 whitespace-pre-line break-words text-xs italic" data-testid={`planned-leg-note-${n}`}><NotebookPen className="mr-1 inline h-3 w-3 align-[-1px]" />{leg.note}</p>}
     </div>
     <ArriveQuickPick value={leg.arrive_type} onChange={onType} legLabel={`Leg ${n + 2}`} testId={`planned-leg-type-${n}`} end={end} />
     <button type="button" className="icon-btn" aria-label={`Edit leg ${n + 2}`} onClick={onEdit} data-testid={`planned-leg-edit-${n}`}><Pencil className="h-[18px] w-[18px]" /></button>
