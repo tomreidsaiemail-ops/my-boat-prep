@@ -9,14 +9,15 @@ import { PLANNED } from "@/components/boat/departure/NextStep";
 const ICONS = { berth: Sailboat, anchor: Anchor, mooring: LifeBuoy };
 const pad = (n) => String(n).padStart(2, "0");
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-// next: the next planned leg from Trip Planning. It leaves now, and its finish moves by however early or late that is.
+// next: the next planned leg from Trip Planning, filled in with its planned Departure and Estimated Finish ("set now" if leaving now).
 const blank = (next, event_name = "") => {
   if (!next) return { route_start: "", route_dest: "", weather: { depart_at: nowLocal(), finish_at: today(), meetup: "", event_name } };
-  const now = new Date();
-  const dep = new Date((next.depart_at || "").length >= 16 ? next.depart_at : "");
+  const planned = (next.depart_at || "").length >= 16;
+  const dep = new Date(planned ? next.depart_at : "");
   const fin = new Date((next.finish_at || "").length >= 16 ? next.finish_at : "");
-  const finish = Number.isNaN(fin.getTime()) ? next.finish_at || today() : local(Number.isNaN(dep.getTime()) ? fin : new Date(fin.getTime() + (now.getTime() - dep.getTime())));
-  return { route_start: next.route_start || "", route_dest: next.route_dest || "", weather: { depart_at: local(now), finish_at: finish, meetup: "", arrive_type: next.arrive_type || "", event_name } };
+  // No planned Departure: leave now, and the finish moves by however early or late that is.
+  const finish = planned || Number.isNaN(fin.getTime()) ? next.finish_at || today() : local(Number.isNaN(dep.getTime()) ? fin : new Date(fin.getTime() + (Date.now() - dep.getTime())));
+  return { route_start: next.route_start || "", route_dest: next.route_dest || "", weather: { depart_at: planned ? next.depart_at.slice(0, 16) : nowLocal(), finish_at: finish, meetup: "", arrive_type: next.arrive_type || "", event_name } };
 };
 
 const missing = (w) => {
@@ -31,7 +32,8 @@ const Body = ({ trip, next, legNo, boat, items, online, locked, onUpgrade, boatI
   const [leg, setLeg] = useState(() => blank(next, next?.event_name || (trip ? tripBoat(boat, trip.id).weather?.event_name : "") || ""));
   const planned = next && (next.depart_at || next.finish_at) ? (
     <p className="-mt-1 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900" data-testid="interim-departure-planned-times">
-      Planned Leg {next.n} times: Departure {dmyt(next.depart_at) || "not set"} · Estimated Finish {dmyt(next.finish_at) || "not set"}. Departure is set to now and the finish moved to match.
+      Planned Leg {next.n} times from Trip Planning: Departure {dmyt(next.depart_at) || "not set"} · Estimated Finish {dmyt(next.finish_at) || "not set"}.{" "}
+      {(next.depart_at || "").length >= 16 ? "Tap \"set now\" if you're leaving now instead." : "With no planned Departure, it's set to now and the finish moved to match."}
     </p>
   ) : null;
   const [error, setError] = useState("");
@@ -68,7 +70,7 @@ export const InterimDepartureDialog = ({ open, onClose, ...props }) => (
     <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto overflow-x-hidden rounded-lg [&>*]:min-w-0" data-testid="interim-departure-dialog" onOpenAutoFocus={(e) => e.preventDefault()}>
       <DialogHeader>
         <DialogTitle className="font-display text-lg font-extrabold">New departure{props.trip ? ` · Route Plan: ${props.trip.name}` : ""}</DialogTitle>
-        <DialogDescription>{props.next ? `Leg ${props.next.n} from Trip Planning is filled in, leaving now.` : "Fill in today's departure. Departure is set to now."} Then tap how you're leaving to tick those items and log it.</DialogDescription>
+        <DialogDescription>{props.next ? `Leg ${props.next.n} from Trip Planning is filled in with its planned times.` : "Fill in today's departure. Departure is set to now."} Then tap how you're leaving to tick those items and log it.</DialogDescription>
       </DialogHeader>
       {open && <Body {...props} />}
     </DialogContent>
