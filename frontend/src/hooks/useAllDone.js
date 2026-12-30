@@ -13,6 +13,7 @@ import { arriveType } from "@/components/boat/navigator/ArriveType";
 import { offsetText, transitBearing, transitFix } from "@/components/boat/departure/TransitDialog";
 import { distressPosition } from "@/hooks/useGps";
 import { LEG_KINDS, dmyt, headingItems, legIds, legTrip, levelsText, pickTrip, routeTrips, shorePlan, tankSummary, today, tripIssue, tripLine, tripTimes } from "@/lib/allDone";
+import { backLog, loggedAt, pastEvent } from "@/lib/logTime";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const tracked = (boatId, t) => window.dispatchEvent(new CustomEvent("mbp:tracking", { detail: { boat_id: boatId, tracking: t } }));
@@ -28,10 +29,12 @@ const plannedOf = (b, id) => { const tb = tripBoat(b, id); const w = tb.weather 
 const localNow = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
 // Adds the status entry, or updates the one already copied when it changed since.
-const putLog = (log, d, text, sig, extra = {}) => {
-  if (!d.log_id || !log.some((i) => i.id === d.log_id)) { const id = Date.now(); return [[...log, { id, label: text.slice(0, 2000), checked: false }], { ...d, log_id: id, log_sig: sig, ...extra }]; }
-  if (d.log_sig === sig) return [log, d];
-  return [log.map((i) => (i.id === d.log_id ? { ...i, label: text.slice(0, 2000) } : i)), { ...d, log_sig: sig, ...extra }];
+// item: extra fields for the Ship's Log entry itself (a back captured event time); its Entry made time never changes.
+const putLog = (log, d, text, sig, extra = {}, item = {}) => {
+  if (!d.log_id || !log.some((i) => i.id === d.log_id)) { const id = Date.now(); return [[...log, { id, label: text.slice(0, 2000), checked: false, ...item }], { ...d, log_id: id, log_sig: sig, ...extra }]; }
+  const mark = (i) => (item.back ? { ...i, ...item, logged_at: loggedAt(i) || item.logged_at } : i);
+  if (d.log_sig === sig) return [log.map((i) => (i.id === d.log_id ? mark(i) : i)), d];
+  return [log.map((i) => (i.id === d.log_id ? mark({ ...i, label: text.slice(0, 2000) }) : i)), { ...d, log_sig: sig, ...extra }];
 };
 const statusStep = (d, sig, what, summary, log = []) => {
   const there = !!d.log_id && log.some((i) => i.id === d.log_id);
@@ -61,14 +64,18 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
     const w = tripBoat(b, trip.id).weather || {};
     const photos = (w.photos || []).length;
     const ticked = list.filter((i) => i.checked).length;
-    const askShore = online;
+    // Back capturing a past trip: nothing is shared with shore contacts (it isn't happening now).
+    const back = !!pastEvent(trip.departAt);
+    const askShore = online && !back;
     const steps = [
       { id: "tick", text: `Tick all ${plural(list.length, "Leaving the Dock item")}${ticked ? ` (${ticked} already ticked)` : ""}` },
       statusStep(d, departureSummary(b, d, passagePlan(b, d), ""), "Tank and battery status", tankSummary(d.levels), state.data.shipsLog),
       { id: "route", text: `Log the route plan: ${tripLine(trip)}\n${tripTimes(trip).join("\n")}${w.why?.trim() ? `\nWhy we're going: ${w.why.trim()}` : ""}${photos ? `\nWith ${plural(photos, "weather and routing photo")}` : ""}` },
       { id: "underway", text: `Show Underway on Route Plan: ${trip.name}` },
-      { id: "shore", ...(!online ? { tone: "warn", text: "No signal, so position sharing and the route plan can't be shared with shore contacts now" }
-        : { tone: "info", text: "Checking your shore contacts..." }) },
+      ...(back ? [{ id: "back", tone: "info", text: `Back capturing: the departure is logged at the planned Departure time, ${dmyt(trip.departAt)}` }] : []),
+      { id: "shore", ...(back ? { tone: "info", text: "Back capturing, so position sharing stays off and nothing is sent to shore contacts" }
+        : !online ? { tone: "warn", text: "No signal, so position sharing and the route plan can't be shared with shore contacts now" }
+          : { tone: "info", text: "Checking your shore contacts..." }) },
     ];
     // A Route Plan dated another day only warns (back capturing a past trip); a missing name still blocks.
     const warning = tripIssue(trips, trip);
@@ -116,6 +123,7 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
       { id: "route", text: `Log your arrival${u.line ? `: ${u.line}` : ""}` },
       ...(u.trip_id ? [{ id: "underway", text: `Clear Underway from ${u.name}` }] : []),
       ...(canFold ? [{ id: "fold", text: `Group this trip's Ship's Log entries into a trip folder, with a folder for each of its ${plural(legs.length, "leg")}` }] : []),
+      ...(u.back ? [{ id: "back", tone: "info", text: "Back capturing: the arrival is logged at the Actual finish date and time below" }] : []),
       { id: "shore", ...(!trackingOn ? { tone: "info", text: "Position sharing isn't on, so no shore contact message is sent" }
         : online ? { text: "Tell your shore contacts you arrived safely and stop sharing your position" }
           : { tone: "warn", text: "No signal, so shore contacts can't be told yet. Tap Arrived safely in Crew > Shore Contacts when you have signal." }) },
@@ -129,22 +137,25 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
   const depart = async () => {
     const { trip, contacts } = plan;
     const line = tripLine(trip);
+    // A Route Plan from an earlier day is back captured: its planned Departure is the event time.
+    const back = pastEvent(trip.departAt);
+    const when = back || new Date();
     mutate((s) => {
       const b = s.boat;
       const d = b.depart || {};
       const head = tripHead(trip.start, trip.dest, trip.departAt);
-      const [log, dep] = putLog(s.data.shipsLog || [], d, `${head} - ${departureSummary(b, d, passagePlan(b, d), stamp())}`, departureSummary(b, d, passagePlan(b, d), ""));
-      const entry = { ...departureDecision(tripBoat(b, trip.id)), id: Date.now() + 1, label: `${head} - Departed, all checks done - Route Plan: ${trip.name} - ${line}. ${tripTimes(trip).join(", ")} - ${stamp()}` };
+      const [log, dep] = putLog(s.data.shipsLog || [], d, `${head} - ${departureSummary(b, d, passagePlan(b, d), stamp(when))}`, departureSummary(b, d, passagePlan(b, d), ""), {}, backLog(back));
+      const entry = { ...departureDecision(tripBoat(b, trip.id)), id: Date.now() + 1, label: `${head} - Departed, all checks done - Route Plan: ${trip.name} - ${line}. ${tripTimes(trip).join(", ")} - ${stamp(when)}`, ...backLog(back) };
       const weather = trip.id === DEFAULT_TRIP ? { weather: markLogged(b.weather) }
         : { trips: { ...(b.trips || {}), [trip.id]: { ...(b.trips?.[trip.id] || {}), weather: markLogged(b.trips?.[trip.id]?.weather) } } };
       // Leaving Dock starts the trip's legs afresh; each later stop and departure is added to them.
-      const leg = { id: entry.id, kind: "dock", start: trip.start, dest: trip.dest, depart_at: trip.departAt, finish_at: trip.finishAt, why: trip.why, at: new Date().toISOString(), logs: [dep.log_id, entry.id] };
+      const leg = { id: entry.id, kind: "dock", start: trip.start, dest: trip.dest, depart_at: trip.departAt, finish_at: trip.finishAt, why: trip.why, at: when.toISOString(), logs: [dep.log_id, entry.id] };
       const boat = { ...b, ...weather, arrive: {}, depart: { ...dep, trip_id: trip.id }, last_levels: d.levels || b.last_levels || {}, route_trip: trip.id, route_trip_day: today(), legs: { ...(b.legs || {}), [trip.id]: [leg] }, trip_ended: "",
-        underway: { trip_id: trip.id, name: trip.name, event: trip.event || "", line, at: new Date().toISOString() } };
+        underway: { trip_id: trip.id, name: trip.name, event: trip.event || "", line, at: when.toISOString(), ...(back ? { back: true } : {}) } };
       return { ...s, boat, data: { ...s.data, leavingDock: tickAll(s.data.leavingDock || [], tickedBy), shipsLog: [...log, entry] } };
     });
     toast.success(`Underway on ${trip.name}. Departure logged in the Ship's Log`);
-    if (contacts && online) {
+    if (contacts && online && !back) {
       setBusy(true);
       try {
         if (!trackingOn) {
@@ -164,6 +175,9 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
     const kind = ARRIVE_KINDS.find((k) => k.key === how);
     const folded = plan.canFold && plan.endTrip;
     const { finish } = plan;
+    // Back captured trip (or an arrival on an earlier day): the Actual finish is the event time.
+    const back = pastEvent(finish, !!state.boat?.underway?.back);
+    const when = back || new Date();
     mutate((s) => {
       const b = s.boat;
       const d = b.depart || {};
@@ -172,15 +186,15 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
       const ld = lb.depart || d;
       const head = legHead(b);
       const use = arrivalUsage(lb, ld, a);
-      const [log, logged] = putLog(s.data.shipsLog || [], a, `${head} - ${arrivalSummary(lb, ld, a, use, stamp(), listName)}`, arrivalSummary(lb, ld, a, use, "", listName), { log_list: listName });
+      const [log, logged] = putLog(s.data.shipsLog || [], a, `${head} - ${arrivalSummary(lb, ld, a, use, stamp(when), listName)}`, arrivalSummary(lb, ld, a, use, "", listName), { log_list: listName }, backLog(back));
       const arr = lb !== b ? { ...logged, leg: { start: lb.route_start, dest: lb.route_dest, ...(lb.depart?.levels ? { levels: lb.depart.levels } : {}) } } : logged;
       const u = b.underway || {};
-      const entry = { id: Date.now() + 1, checked: false, label: `${head} - Arrived, all ${kind ? "arrival " : ""}checks done${kind ? `, ${kind.done}` : ""} (${listName})${u.line ? ` - ${u.line}` : ""}. Actual arrival: ${dmyt(finish)} - ${stamp()}` };
+      const entry = { id: Date.now() + 1, checked: false, label: `${head} - Arrived, all ${kind ? "arrival " : ""}checks done${kind ? `, ${kind.done}` : ""} (${listName})${u.line ? ` - ${u.line}` : ""}. Actual arrival: ${dmyt(finish)} - ${stamp(when)}`, ...backLog(back) };
       // The arrival closes the trip's latest leg, so each voyage and arrival is kept with the overall trip.
       let legs = b.legs?.[u.trip_id] || [];
       const last = legs[legs.length - 1];
       if (last && !last.arrived_at) {
-        legs = [...legs.slice(0, -1), { ...last, arrived_at: new Date().toISOString(), arrived_list: listName, arrival: kind?.key || "dock", actual_finish_at: finish, logs: [...(last.logs || []), arr.log_id, entry.id] }];
+        legs = [...legs.slice(0, -1), { ...last, arrived_at: when.toISOString(), arrived_list: listName, arrival: kind?.key || "dock", actual_finish_at: finish, logs: [...(last.logs || []), arr.log_id, entry.id] }];
       }
       let shipsLog = [...log, entry];
       let keep = legs;
@@ -227,22 +241,25 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
     const ticked = headingItems(state.data.arrivingDest || [], k.heading).length;
     const levels = legLevels.current;
     legLevels.current = null;
+    // Back captured trip: the leg's Departure is the event time, and nothing goes to shore contacts.
+    const back = pastEvent(w.depart_at, !!state.boat?.underway?.back);
+    const when = back || new Date();
     mutate((s) => {
       const b = s.boat;
       const list = s.data.arrivingDest || [];
       const ids = new Set(headingItems(list, k.heading));
       const entry = { ...departureDecision({ ...b, route_start: lt.start, route_dest: lt.dest, weather: w }), id: Date.now(),
-        label: `${tripHead(lt.start, lt.dest, w.depart_at)} - Interim departure, ${k.label} - Route Plan: ${trip.name} - ${tripLine(lt)}. ${tripTimes(lt).join(", ")}.${levels ? ` Levels: ${levelsText(b, levels)}.` : ""} - ${stamp()}` };
+        label: `${tripHead(lt.start, lt.dest, w.depart_at)} - Interim departure, ${k.label} - Route Plan: ${trip.name} - ${tripLine(lt)}. ${tripTimes(lt).join(", ")}.${levels ? ` Levels: ${levelsText(b, levels)}.` : ""} - ${stamp(when)}`, ...backLog(back) };
       const rec = { id: entry.id, kind, start: lt.start, dest: lt.dest, depart_at: w.depart_at || "", event_name: w.event_name || "", event_at: w.event_at || "",
         finish_at: w.finish_at || "", ...(w.actual_finish_at ? { actual_finish_at: w.actual_finish_at } : {}), arrive_type: w.arrive_type || "", meetup: w.meetup || "", why: w.why || "", advice: String(w.advice || "").slice(0, 2000),
-        photos: (w.photos || []).map((p) => ({ id: p.id, note: p.note || "", at: p.at })), at: new Date().toISOString(), logs: [entry.id], ...(levels ? { levels } : {}) };
+        photos: (w.photos || []).map((p) => ({ id: p.id, note: p.note || "", at: p.at })), at: when.toISOString(), logs: [entry.id], ...(levels ? { levels } : {}) };
       const legs = { ...(b.legs || {}), [trip.id]: [...(b.legs?.[trip.id] || []), rec] };
-      const underway = { trip_id: trip.id, name: trip.name, event: lt.event, line: tripLine(lt), at: new Date().toISOString(), leg: kind };
+      const underway = { trip_id: trip.id, name: trip.name, event: lt.event, line: tripLine(lt), at: when.toISOString(), leg: kind, ...(b.underway?.back ? { back: true } : {}) };
       // A fresh Arrival status check for the next anchorage, berth or mooring.
       return { ...s, boat: { ...b, legs, underway, arrive: {}, ...(levels ? { last_levels: levels } : {}) }, data: { ...s.data, arrivingDest: stampTicks(list, list.map((i) => (ids.has(i.id) ? { ...i, checked: true } : i)), tickedBy), shipsLog: [...(s.data.shipsLog || []), entry] } };
     });
     toast.success(`${k.label}: ${plural(ticked, "item")} ticked. Underway on ${trip.name}, logged in the Ship's Log`);
-    if (online) {
+    if (online && !back) {
       try {
         const { data: shore } = await api.get(`/boats/${boatId}/shore`, { timeout: 10000 });
         if ((shore.contacts || []).length) {
@@ -279,19 +296,21 @@ export default function useAllDone({ state, mutate, tickedBy, online, boatId, tr
       const b = s.boat;
       const legs = b.legs?.[trip.id] || [];
       const last = legs[legs.length - 1];
-      const entry = { id: Date.now(), checked: false, label: `${legHead(b)} - Passing transit ${pin} ${point} at ${dmyt(at)} - ${side} - Route Plan: ${trip.name}${next ? ` - next stop ${nextName}` : ""} ${pos} - ${stamp()}` };
+      // Back captured trip: the transit's passing time is the event time.
+      const back = pastEvent(at, !!b.underway?.back);
+      const entry = { id: Date.now(), checked: false, label: `${legHead(b)} - Passing transit ${pin} ${point} at ${dmyt(at)} - ${side} - Route Plan: ${trip.name}${next ? ` - next stop ${nextName}` : ""} ${pos} - ${stamp(back || undefined)}`, ...backLog(back) };
       const closed = { ...last, arrived_at: when.toISOString(), actual_finish_at: at, arrival: "transit", arrived_list: "Passed", logs: [...(last?.logs || []), entry.id] };
       const rec = next && { id: entry.id + 1, kind: "transit", start: next.route_start || point, dest: next.route_dest || "", depart_at: at, finish_at: next.finish_at || "",
         arrive_type: next.arrive_type || "", at: when.toISOString(), logs: [entry.id + 1] };
-      const auto = rec && { id: rec.id, checked: false, label: `${tripHead(rec.start, rec.dest, at)} - Auto departure from transit ${pin} ${point} - Route Plan: ${trip.name} - next stop ${nextName} - ${stamp()}` };
+      const auto = rec && { id: rec.id, checked: false, label: `${tripHead(rec.start, rec.dest, at)} - Auto departure from transit ${pin} ${point} - Route Plan: ${trip.name} - next stop ${nextName} - ${stamp(back || undefined)}`, ...backLog(back) };
       const underway = rec ? { ...b.underway, line: `${rec.start} to ${rec.dest}` } : b.underway;
       return { ...s, boat: { ...b, legs: { ...(b.legs || {}), [trip.id]: [...legs.slice(0, -1), closed, ...(rec ? [rec] : [])] }, underway },
         data: { ...s.data, shipsLog: [...(s.data.shipsLog || []), entry, ...(auto ? [auto] : [])] } };
     });
     toast.success(`Passing transit ${pin} ${point} logged in the Ship's Log${next ? `. Underway to ${next.route_dest || "the next stop"}` : ""}`);
     setTransit(null);
-    // Shore contacts see the passing on their page straight away (no shore contact, or sharing off: nothing to tell).
-    if (!online) return;
+    // Shore contacts see the passing on their page straight away (no shore contact, sharing off or a back captured trip: nothing to tell).
+    if (!online || pastEvent(at, !!state.boat?.underway?.back)) return;
     const text = `Passed transit ${pin} ${point} at ${dmyt(at)}${off ? ` (${off})` : ""}. ${side}.${next ? ` Next stop ${nextName}.` : ""}`;
     api.post(`/boats/${boatId}/shore/transit`, { text: text.slice(0, 600), name: `Transit ${pin} ${point}`.slice(0, 120), ...(transitFix(gps, transit.pos) || {}) })
       .then(() => toast.success("Your shore contacts can see the transit passing"))

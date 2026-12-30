@@ -16,4 +16,4 @@ export const LogCopy = ({ label, logged, blocked, outdated, onToggle, onRelog, p
   </label>
 );
 
-export const stamp = () => new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+export const stamp = (d = new Date()) => d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

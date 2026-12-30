@@ -14,6 +14,15 @@ export const loggedAt = (i) => {
 export const eventAt = (i) => i?.event_at || loggedAt(i);
 export const stampLog = (now = Date.now()) => ({ logged_at: iso(now), event_at: iso(now) });
 
+// Back capturing a past trip: a planned or actual time (datetime-local) on an earlier day (any: or just earlier than now) is used as the event time.
+export const pastEvent = (local, any = false) => {
+  const d = new Date(local || "");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(local || "") || Number.isNaN(d.getTime()) || d >= new Date()) return null;
+  return any || local.slice(0, 10) < toLocalInput(Date.now()).slice(0, 10) ? d : null;
+};
+// A Ship's Log entry made now about that earlier event; `back` lets its event time be edited to any time in the past.
+export const backLog = (d) => (d ? { logged_at: iso(Date.now()), event_at: d.toISOString(), back: true } : {});
+
 export const fmtLog = (s) => new Date(s).toLocaleString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 export const logWhen = (i) => {
   const l = loggedAt(i);
