@@ -173,18 +173,27 @@ export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft
     onChange({ legs: legs.map((l, k) => (k === n ? { ...l, arrive_type: t } : l)) });
     if (t === "dock") setConfirm(true);
   };
+  // The legs close up: the next leg takes the deleted leg's START and Departure (its length kept), and a new day moves the later legs too.
   const remove = (n) => {
-    if (onDraft) { onDraft(n + 2); return; }
+    const gone = legs[n];
     // Deleting a return trip's Leg 2 unticks Return trip.
     const back = legs.length === 1 && (legs[0].route_dest || "").trim().toLowerCase() === start.toLowerCase();
-    onChange({ legs: legs.filter((_, k) => k !== n).map((l, k) => (k === n ? { ...l, path: null } : l)), ...(back ? { return_trip: false } : {}) });
-    toast(`Leg ${n + 2} deleted`, { duration: 6000, action: { label: "Undo", onClick: () => onChange({ legs }) } });
+    const rest = legs.filter((_, k) => k !== n);
+    const by = rest[n] ? moved(rest[n].depart_at, gone.depart_at) : null;
+    const next = rest.map((l, k) => (k === n ? { ...l, route_start: gone.route_start, path: null, ...(by ? { depart_at: gone.depart_at, finish_at: shift(l.finish_at, by) } : {}) }
+      : k > n && by?.days ? shiftLeg(l, by.days) : l));
+    // The trip can't end on a transit.
+    const end = next[next.length - 1];
+    if (end?.arrive_type === "transit") next[next.length - 1] = { ...end, arrive_type: "mooring" };
+    onChange({ legs: next, ...(back ? { return_trip: false } : {}) });
+    if (by) setFlashKeys(next.map(legKey).filter((_, k) => k >= n));
+    toast(`Leg ${n + 2} deleted${rest[n] ? `. Leg ${n + 3} is now Leg ${n + 2}, from ${gone.route_start || "its START"}` : ""}`, { duration: 6000, action: { label: "Undo", onClick: () => onChange({ legs }) } });
   };
   return (
     <div className="flex flex-col gap-2" data-testid="planned-legs">
       <span className="field-label">Legs of the trip</span>
       <p className="text-xs text-[var(--muted)]">Leg 1 is the START and DESTINATION above. Add each further leg in order, ending with one Returning to Dock.</p>
-      {onDraft && <p className="text-xs font-semibold text-amber-800" data-testid="planned-legs-draft-hint">Adding a leg, or Delete Leg in a leg's edit window, opens the Draft Plan map.</p>}
+      {onDraft && <p className="text-xs font-semibold text-amber-800" data-testid="planned-legs-draft-hint">Adding a leg opens the Draft Plan map.</p>}
       {legs.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {first.arrive_type === "transit" && <TransitHint leg={1} next={legs[0]} />}
