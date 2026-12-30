@@ -61,3 +61,17 @@ async def rename_trip_archives_once():
         invites = [{**i, "trip_name": fix(i.get("trip_name"))} if isinstance(i, dict) else i for i in a.get("invites") or []]
         await db.trip_archives.update_one({"_id": a["_id"]}, {"$set": {"name": fix(a.get("name")), "invites": invites}})
     await db.migrations.insert_one({"_id": mig, "at": datetime.now(timezone.utc).isoformat()})
+
+
+async def suffix_trip_archives_once():
+    """Archived trips are named after the trip with the list as a suffix: "Trip Planning" became "December 27 Tawa Bay - Trip Planning"."""
+    mig = "trip_archive_event_names_2026_12"
+    if await db.migrations.find_one({"_id": mig}):
+        return
+    n = 0
+    async for a in db.trip_archives.find({"details.weather.event_name": {"$nin": [None, ""]}}, {"_id": 1, "name": 1, "details.weather.event_name": 1}):
+        ev, name = str(a["details"]["weather"]["event_name"]).strip(), str(a.get("name") or "Trip Planning").strip()
+        if ev and ev.lower() not in name.lower():
+            await db.trip_archives.update_one({"_id": a["_id"]}, {"$set": {"name": f"{ev} - {name}"[:200]}})
+            n += 1
+    await db.migrations.insert_one({"_id": mig, "at": datetime.now(timezone.utc).isoformat(), "renamed": n})

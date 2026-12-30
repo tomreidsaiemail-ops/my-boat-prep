@@ -812,10 +812,11 @@ async def create_indexes():
     await refresh_lend_bullets()
     await refresh_provision_bullets()
     await move_provision_after_trip()
-    from list_order import reorder_trip_planning_once, rename_trip_planning_once, rename_trip_archives_once
+    from list_order import reorder_trip_planning_once, rename_trip_planning_once, rename_trip_archives_once, suffix_trip_archives_once
     await reorder_trip_planning_once()
     await rename_trip_planning_once()
     await rename_trip_archives_once()
+    await suffix_trip_archives_once()
     await seed_wizard_list()
     await seed_wizards()
     await seed_special_users()

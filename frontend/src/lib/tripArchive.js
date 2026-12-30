@@ -33,7 +33,10 @@ const withDetails = (boat, id, d) => {
 export const archivePayload = (s, id) => {
   const list = s.registry.find((l) => l.id === id) || { name: "Trip Planning" };
   const w = tripBoat(s.boat, id).weather || {};
-  return { trip_id: id, name: list.name, description: list.description || "", items: s.data[id] || [], details: tripDetails(s.boat, id),
+  // Named after the trip, with the Trip Planning list as a suffix: "December 27 Tawa Bay - Trip Planning".
+  const ev = (w.event_name || "").trim();
+  const name = (ev && ev !== list.name ? `${ev} - ${list.name}` : list.name).slice(0, 200);
+  return { trip_id: id, name, description: list.description || "", items: s.data[id] || [], details: tripDetails(s.boat, id),
     depart_at: w.depart_at || "", finish_at: w.finish_at || "", window: { start: iso(day(w.depart_at, "00:00")), end: iso(day(w.finish_at, "23:59")) } };
 };
 

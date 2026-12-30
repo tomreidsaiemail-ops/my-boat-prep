@@ -76,7 +76,8 @@ export default function useTripArchives({ boat, state, mutate, online, enabled }
     setBusy(true);
     try {
       const { data } = await api.post(base, { ...archivePayload(stateRef.current, id), email_shore: mail.shore !== false, email_crew: mail.crew !== false });
-      mutate((s) => addLogEntry(resetTrip(s, id), data));
+      // A trip already grouped in its trip folder (ARRIVED with End of trip, or Quick Trip Log) gets no extra archive line.
+      mutate((s) => (s.boat.trip_ended === id ? resetTrip(s, id) : addLogEntry(resetTrip(s, id), data)));
       setArchives((l) => [data, ...(l || [])]);
       toast.success(`${data.name} archived. The wrap-up email goes out in 3 minutes unless you Undo`, { id: data.archive_id, duration: 10000, action: { label: "Undo", onClick: () => restore(data) } });
       return data;
