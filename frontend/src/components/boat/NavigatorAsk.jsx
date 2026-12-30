@@ -150,9 +150,13 @@ export const NavigatorAsk = ({ boat, onChange, onWeather, items, online, locked,
   // Keep the route at the front of the question, leaving anything the skipper added after it.
   const setRoute = (key, value) => {
     onChange(key, value);
-    // A typed place no longer matches its map pin, so the pin goes (tides and the Navigator then look the new name up).
+    // A rename keeps the map pin (the place is the same, so the Draft Plan map shows the new name); clearing the name removes it.
     const pin = key === "route_start" ? "start_pos" : "dest_pos";
-    if (w[pin]) onWeather({ [pin]: null, path: null });
+    // Leg 2 sets off from the DESTINATION, so a renamed DESTINATION renames Leg 2's START too.
+    const legs = w.legs || [];
+    const follow = key === "route_dest" && legs[0] && legs[0].route_start === dest ? { legs: [{ ...legs[0], route_start: value }, ...legs.slice(1)] } : {};
+    const unpin = w[pin] && !value.trim() ? { [pin]: null, path: null } : {};
+    if (Object.keys({ ...follow, ...unpin }).length) onWeather({ ...follow, ...unpin });
     const next = routeText(key === "route_start" ? value : start, key === "route_dest" ? value : dest);
     const prev = auto.current;
     setQuestion((q) => (q.startsWith(prev) ? next + q.slice(prev.length) : q || next).slice(0, 1024));

@@ -32,8 +32,8 @@ def _fields(root: str) -> dict:
     return {"_id": 0, **{k: 1 for k in keep + [f"{root}.weather.legs.{f}" for f in LEG_FIELDS]}}
 
 
-async def my_place_name(uid: str, boat_id: str, lat: float, lon: float) -> str:
-    """The skipper's own name for the nearest point they pinned within NEAR_M of the tap, or ""."""
+async def my_place_names(uid: str, boat_id: str, lat: float, lon: float) -> list:
+    """The skipper's own names for points they pinned within NEAR_M of the tap, nearest first (each name once)."""
     boats = {"boat_id": MODEL} if boat_id == MODEL else {"boat_id": {"$ne": MODEL}}
     trips = []
     async for b in db.user_boats.find({"owner_id": uid, **boats}, {**_fields("boat"), "boat.trips": 1}):
@@ -41,7 +41,7 @@ async def my_place_name(uid: str, boat_id: str, lat: float, lon: float) -> str:
         trips += [bo, *[t for t in (bo.get("trips") or {}).values() if isinstance(t, dict)]]
     async for a in db.trip_archives.find({"owner_id": uid, **boats}, _fields("details")).sort("archived_at", -1).limit(1000):
         trips.append(a.get("details") or {})
-    best = None
+    found = []
     for t in trips:
         for name, pos in _points(t):
             name = name.strip() if isinstance(name, str) else ""
@@ -51,6 +51,11 @@ async def my_place_name(uid: str, boat_id: str, lat: float, lon: float) -> str:
                 d = _metres(lat, lon, float(pos["lat"]), float(pos["lon"]))
             except (KeyError, TypeError, ValueError):
                 continue
-            if d <= NEAR_M and (best is None or d < best[0]):
-                best = (d, name)
-    return best[1] if best else ""
+            if d <= NEAR_M:
+                found.append((d, name))
+    seen, out = set(), []
+    for _, name in sorted(found):
+        if name.lower() not in seen:
+            seen.add(name.lower())
+            out.append(name)
+    return out

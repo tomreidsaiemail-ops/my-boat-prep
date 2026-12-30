@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from auth import get_current_user
 from land import HEADERS
-from my_places import my_place_name
+from my_places import my_place_names
 from water_map import land_parts, shore_water, water_path
 
 log = logging.getLogger(__name__)
@@ -85,29 +85,37 @@ async def sea_mend(body: MendIn, user: dict = Depends(get_current_user)):
     return {"path": out[1:-1]}
 
 
-_names: OrderedDict = OrderedDict()
+_names: OrderedDict = OrderedDict()  # (lat, lon) to 3 places -> {"names": map names nearest first, "deep": all sources asked}
 _name_lock = asyncio.Lock()
 _name_at = [0.0]
 
 
 @router.get("/place-name")
-async def place_name(lat: float, lon: float, boat_id: str = Query("", max_length=40), user: dict = Depends(get_current_user)):
+async def place_name(lat: float, lon: float, boat_id: str = Query("", max_length=40), skip: list[str] = Query([]), user: dict = Depends(get_current_user)):
     """The nearest bay, headland, marina or place name for a map tap, e.g. "Off Cape Terawhiti" (blank when OpenStreetMap has none).
-    The skipper's own name for a point within about 500 m comes first. Map names are cached, and at most one lookup a second, as Nominatim asks."""
+    The skipper's own name for a point within about 500 m comes first. skip: names already suggested (Try another name), so a
+    different one comes back. Map names are cached, and at most one lookup a second, as Nominatim asks."""
     _limit(user)
-    mine = await my_place_name(user["user_id"], boat_id, lat, lon)
+    seen = {s.strip().lower() for s in skip[:20] if s.strip()}
+
+    def fresh(names):
+        return next((n for n in names if n and n.strip().lower() not in seen), "")
+    mine = fresh(await my_place_names(user["user_id"], boat_id, lat, lon))
     if mine:
         return {"name": mine, "mine": True}
     key = (round(lat, 3), round(lon, 3))
-    if key in _names:
-        return {"name": _names[key]}
+    got = _names.get(key)
+    if got and fresh(got["names"]):
+        return {"name": fresh(got["names"])}
+    if got and got["deep"]:
+        return {"name": ""}
     async with _name_lock:
         wait = 1.1 - (time.monotonic() - _name_at[0])
         if wait > 0:
             await asyncio.sleep(wait)
-        name = await _lookup(lat, lon, key)
+        names = await _lookup(lat, lon, key, deep=bool(seen))
         _name_at[0] = time.monotonic()  # a lookup can make several Nominatim calls: the next one waits a second after the last
-        return {"name": name}
+        return {"name": fresh(names)}
 
 
 # Nearby named coast features; a tap within NEAR_M of one (or inside its outline) is "at" it, else "Off" it.
@@ -143,26 +151,23 @@ def _metres(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return math.hypot(dx, dy)
 
 
-async def _coast_name(client: httpx.AsyncClient, lat: float, lon: float) -> str:
-    """The nearest bay, headland, beach, island or marina within 10 km (Photon, built on OpenStreetMap)."""
-    params = [("lat", lat), ("lon", lon), ("limit", 6), ("radius", 10)] + [("osm_tag", t) for t in COAST_TAGS]
+async def _coast_names(client: httpx.AsyncClient, lat: float, lon: float) -> list:
+    """Bays, headlands, beaches, islands and marinas within 10 km, nearest first (Photon, built on OpenStreetMap)."""
+    params = [("lat", lat), ("lon", lon), ("limit", 8), ("radius", 10)] + [("osm_tag", t) for t in COAST_TAGS]
     r = await _fetch(client, "photon.komoot.io", "/reverse", params)
     if r.status_code != 200:
         raise ValueError(f"Photon {r.status_code}")
-    best = None
+    found = []
     for f in r.json().get("features") or []:
         p, (flon, flat) = f.get("properties") or {}, f["geometry"]["coordinates"]
-        if not p.get("name"):
-            continue
-        d = _metres(lat, lon, flat, flon)
-        if best is None or d < best[0]:
-            best = (d, p)
-    if not best:
-        return ""
-    d, p = best
-    ext = p.get("extent")  # [west, north, east, south] for outlined features
-    inside = bool(ext) and ext[0] <= lon <= ext[2] and ext[3] <= lat <= ext[1]
-    return p["name"] if inside or d <= NEAR_M.get(p.get("osm_value"), 0) else f"Off {p['name']}"
+        if p.get("name"):
+            found.append((_metres(lat, lon, flat, flon), p))
+    out = []
+    for d, p in sorted(found, key=lambda x: x[0]):
+        ext = p.get("extent")  # [west, north, east, south] for outlined features
+        inside = bool(ext) and ext[0] <= lon <= ext[2] and ext[3] <= lat <= ext[1]
+        out.append(p["name"] if inside or d <= NEAR_M.get(p.get("osm_value"), 0) else f"Off {p['name']}")
+    return out
 
 
 COAST_TYPES = {"marina", "bay", "cape", "peninsula", "beach", "reef", "island", "islet"}
@@ -184,32 +189,42 @@ async def _nominatim_coast(client: httpx.AsyncClient, lat: float, lon: float) ->
     return d["name"] if inside or near else f"Off {d['name']}"
 
 
-async def _lookup(lat: float, lon: float, key: tuple) -> str:
-    name, asked = "", False
+async def _lookup(lat: float, lon: float, key: tuple, deep: bool = False) -> list:
+    """Map names for a tap, nearest coast feature first. deep (Try another name): the bay or sea and the nearby
+    place names are asked for too, even when coast names were found."""
+    got = _names.get(key)
+    names, asked = list(got["names"]) if got else [], False
+
+    def add(*ns):
+        for n in ns:
+            if n and n.lower() not in {x.lower() for x in names}:
+                names.append(n)
     try:
         async with httpx.AsyncClient(headers=HEADERS, timeout=10) as client:
-            try:
-                name = await _coast_name(client, lat, lon)
-            except (httpx.HTTPError, ValueError, KeyError, TypeError):
-                log.warning("Coast name lookup failed for %s, trying Nominatim", key)
+            if not got:
                 try:
-                    asked = True
-                    name = await _nominatim_coast(client, lat, lon)
+                    add(*await _coast_names(client, lat, lon))
                 except (httpx.HTTPError, ValueError, KeyError, TypeError):
-                    pass
-            if not name:  # far from the coast: the bay, strait or sea it lies in
+                    log.warning("Coast name lookup failed for %s, trying Nominatim", key)
+                    try:
+                        asked = True
+                        add(await _nominatim_coast(client, lat, lon))
+                    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                        pass
+            if not names or deep:  # far from the coast: the bay, strait or sea it lies in
                 r = await _fetch(client, NOM, "/reverse", {"format": "jsonv2", "lat": lat, "lon": lon, "zoom": 16, "layer": "natural"}, pause=asked)
                 d = r.json() if r.status_code == 200 else {}
-                name = d.get("name") if d.get("type") in ("bay", "strait", "sea", "sound", "fjord") else ""
-            if not name:
+                add(d.get("name") if d.get("type") in ("bay", "strait", "sea", "sound", "fjord") else "")
+            if not names or deep:
                 r = await _fetch(client, NOM, "/reverse", {"format": "jsonv2", "lat": lat, "lon": lon, "zoom": 14, "addressdetails": 1}, pause=True)
                 d = r.json() if r.status_code == 200 else {}
                 a = d.get("address") or {}
-                name = d.get("name") or next((a[k] for k in ("bay", "marina", "harbour", "beach", "island", "hamlet", "village", "suburb", "locality", "town", "city") if a.get(k)), "")
+                add(d.get("name") or "", *[a[k] for k in ("bay", "marina", "harbour", "beach", "island", "hamlet", "village", "suburb", "locality", "town", "city") if a.get(k)])
+            deep = deep or got is not None
     except (httpx.HTTPError, ValueError):
         pass
-    if name:  # a blank may be a busy map server, so it's asked again next time
-        _names[key] = name
+    if names:  # a blank may be a busy map server, so it's asked again next time
+        _names[key] = {"names": names, "deep": deep}
     if len(_names) > 2000:
         _names.popitem(last=False)
-    return name
+    return names

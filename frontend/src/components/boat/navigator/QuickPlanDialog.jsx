@@ -103,6 +103,10 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
   const [sel, setSel] = useState(draft ? select : null);
   const [name, setName] = useState("");
   const [noName, setNoName] = useState(false);
+  // Try another name: the names already suggested for the tapped point are skipped (noMore: none left nearby).
+  const tried = useRef([]);
+  const [retrying, setRetrying] = useState(false);
+  const [noMore, setNoMore] = useState(false);
   const [busy, setBusy] = useState(0); // legs being routed round land
   const [sure, setSure] = useState(0);
   const [times, setTimes] = useState({ depart_at: "", finish_at: "" });
@@ -158,6 +162,8 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
       setTimes(i < ls.length ? { depart_at: ls[i].depart_at, finish_at: ls[i].finish_at } : { depart_at: at(i + 1, "06"), finish_at: at(i + 1, "09") });
       asking.current = pos;
       setNoName(false);
+      tried.current = [];
+      setNoMore(false);
       const none = () => { if (asking.current === pos) setNoName(true); };
       // A point confirmed before its name arrived is called "Point n" until the name comes in.
       // The skipper's own name for a point within about 500 m comes first (the Model Vessel keeps its own names).
@@ -172,6 +178,20 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
       if (i > 0) route(i - 1);
       if (i < latest.current.length && posOf(latest.current, i + 1)) route(i);
     }
+  };
+  // A different name for the tapped point than any suggested (or typed) so far.
+  const retry = () => {
+    const pos = asking.current;
+    if (!pos) return;
+    if (name.trim()) tried.current = [...tried.current, name.trim()];
+    const q = new URLSearchParams({ lat: pos.lat, lon: pos.lon, boat_id: boatId });
+    tried.current.forEach((t) => q.append("skip", t));
+    setRetrying(true);
+    setNoMore(false);
+    api.get(`/place-name?${q}`).then(({ data }) => {
+      if (asking.current !== pos) return;
+      if (data.name) { setName(data.name); setNoName(false); } else setNoMore(true);
+    }).catch(() => setNoMore(true)).finally(() => setRetrying(false));
   };
   const confirm = async (end, back = false) => {
     const i = pending;
@@ -207,6 +227,8 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
     const ls = latest.current;
     put(withoutPoint(ls, j));
     setSel(null);
+    // Still laying out stops: the point the next tap drops moves up one.
+    if (wait !== null) { setWait((w) => (j < w ? w - 1 : w)); if (j > 0 && j < ls.length) await rerouting([j - 1]); return; }
     if (ls.length === 1) setWait(1);
     else if (j > 0 && j < ls.length) await rerouting([j - 1]);
   };
@@ -231,7 +253,8 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
   const idle = wait === null && pending === null;
   const homing = ret && legs.length === 1;
   const typed = wait !== null && wait < 2 ? nameOf(legs, wait) : "";
-  const hint = pending !== null ? "Confirm the point in the popup, or ignore the tap." : wait === 0 ? (ret ? `Return trip: tap ${typed ? `START, ${typed}` : "where you'll depart from"} (green).` : "Tap where you'll depart from.")
+  const hint = pending !== null ? "Confirm the point in the popup, or ignore the tap." : sel !== null && wait !== null ? "Rename, change or delete this point in its popup, then close it to carry on adding stops."
+    : wait === 0 ? (ret ? `Return trip: tap ${typed ? `START, ${typed}` : "where you'll depart from"} (green).` : "Tap where you'll depart from.")
     : wait === 1 && homing ? `Return trip: tap ${typed ? `DESTINATION, ${typed}` : "the DESTINATION"}. The trip then comes back to the start (red).` : wait !== null ? "Tap the chart for the new stop."
     : sel !== null ? "Change this point in its popup, delete it, or add a stop after it." : fresh ? "Trip laid out. Drag any pin to move it, then tap Done."
       : "Tap a pin to rename it, pick how you arrive, delete it or add a stop after it. Drag a pin to move it, then tap Done.";
@@ -265,17 +288,18 @@ export const QuickPlanDialog = ({ open, onClose, onApply, draft = null, select =
         {wait !== null && pending === null && placed >= 2 && (
           <button type="button" className="btn-ghost h-10 justify-center text-sm" onClick={stopAdding} data-testid="quick-plan-stop-adding-btn">Stop adding stops</button>
         )}
-        {open && <StopsMap quick paused={pending !== null || wait === null} mark={sel} onPinTap={(i) => idle && setSel((s) => (s === i ? null : i))} legs={legs} onPlace={onPlace}
+        {open && <StopsMap quick paused={pending !== null || wait === null || sel !== null} mark={sel} onPinTap={(i) => pending === null && setSel((s) => (s === i ? null : i))} legs={legs} onPlace={onPlace}
           glow={lit !== null && legs[lit] ? [lit, lit + 1] : []}
           flash={lit !== null && legs[lit] && posOf(legs, lit + 1) ? { pos: posOf(legs, lit + 1), node: <LegTypeFlash type={legs[lit].arrive_type} /> } : null}
           onPath={(k, pts) => put(latest.current.map((l, n) => (n === k ? { ...l, path: pts } : l)))} onRedraw={() => {}}
           popup={pending !== null && posOf(legs, pending) ? { pos: posOf(legs, pending), node: (
-            <ConfirmPopup i={pending} mid={pending > 0 && pending < legs.length} home={homing && pending === 1} name={name} noName={noName} onConfirm={confirm}
+            <ConfirmPopup i={pending} mid={pending > 0 && pending < legs.length} home={homing && pending === 1} name={name} setName={setName} noName={noName} onConfirm={confirm}
+              onRetry={retry} retrying={retrying} noMore={noMore}
               onIgnore={() => { asking.current = null; put(setPos(latest.current, pending, null)); setPending(null); setName(""); }} />
-          ) } : idle && sel !== null && posOf(legs, sel) ? { pos: posOf(legs, sel), node: (
+          ) } : pending === null && sel !== null && posOf(legs, sel) ? { pos: posOf(legs, sel), node: (
             <PointPopup j={sel} last={legs.length} name={nameOf(legs, sel) || ""} setName={(v) => put(renamed(latest.current, sel, v))} pos={posOf(legs, sel)}
               type={sel > 0 ? legs[sel - 1].arrive_type : ""} setType={(t) => setType(sel, t)}
-              onDelete={() => removePoint(sel)} onAddAfter={() => addAfter(sel)} onClose={() => setSel(null)} busy={busy > 0} />
+              onDelete={idle || wait === legs.length ? () => removePoint(sel) : null} onAddAfter={idle ? () => addAfter(sel) : null} onClose={() => setSel(null)} busy={busy > 0} />
           ) } : null} />}
         <TripMiles legs={legs} lit={lit} onLeg={showLeg} />
       </DialogContent>
