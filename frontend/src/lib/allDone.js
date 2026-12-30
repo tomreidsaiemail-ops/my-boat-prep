@@ -36,12 +36,16 @@ const todays = (trips) => trips.filter((t) => t.startDay === today()).sort((a, b
 export const pickTrip = (trips, id, day) => (day === today() && trips.find((t) => t.id === id))
   || todays(trips)[0] || trips.find((t) => t.id === DEFAULT_TRIP) || trips[0] || null;
 
-export const tripIssue = (trips, trip) => {
-  if (!trip || trip.startDay === today()) return "";
-  const first = todays(trips)[0];
-  if (!first) return "No Route Plan starts today. Set today's DEPARTURE DATE in Trip Planning before you depart.";
-  return `${trip.name} ${trip.startOn ? `departs ${trip.startOn}, not today` : "has no Departure date"}. Pick ${first.name} or change its Departure date before you depart.`;
+const daysFrom = (day) => Math.round((new Date(`${day}T12:00`) - new Date(`${today()}T12:00`)) / 864e5);
+const startsWhen = (t) => {
+  if (!t.startDay) return "has no Departure date";
+  const n = daysFrom(t.startDay);
+  if (n === -1) return `started yesterday (${t.startOn})`;
+  if (n === 1) return `starts tomorrow (${t.startOn})`;
+  return n < 0 ? `started ${-n} days ago (${t.startOn})` : `starts in ${n} days (${t.startOn})`;
 };
+// Not departing today is only a warning, so a past trip can be back captured: "The route plan started yesterday (12/12/2026)".
+export const tripIssue = (trips, trip) => (!trip || trip.startDay === today() ? "" : `The route plan ${startsWhen(trip)}`);
 
 // "Trip Name Mana-Picton, 1/1/2027 - 10/1/2027"
 export const tripLine = (t) => {

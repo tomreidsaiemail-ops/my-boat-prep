@@ -45,9 +45,9 @@ export const RoutePlanCard = ({ trips, trip, issue, underway, onPick, onDepart, 
       )}
       {issue && (
         <div className="flex flex-col gap-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900" data-testid="route-plan-warning">
-          <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span data-testid="route-plan-warning-text">{issue}</span></p>
+          <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span data-testid="route-plan-warning-text">{issue}. You can still depart, for example to back capture a past trip.</span></p>
           <button type="button" className="flex items-center gap-1 self-start font-bold text-[var(--navy)] underline underline-offset-2" onClick={() => goTo(trip.id)} data-testid="route-plan-goto-departure">
-            Set the Departure date in {trip.name} <ArrowRight className="h-4 w-4" />
+            {trip.departAt ? "Change" : "Set"} the Departure date in {trip.name} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       )}

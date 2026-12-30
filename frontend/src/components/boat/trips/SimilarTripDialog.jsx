@@ -4,13 +4,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
-// Create Similar Trip: asks for the new departure date (today or later) and trip name.
+// Create Similar Trip: asks for the new departure date and trip name. A past date is fine, for back capturing a trip.
 export const SimilarTripDialog = ({ archive, load, onCreate, onClose }) => {
   const [depart, setDepart] = useState(today());
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { load(archive.archive_id).then((d) => setName((n) => n || d.details?.weather?.event_name || archive.name)).catch(() => setName((n) => n || archive.name)); }, [archive, load]);
-  const ok = depart >= today() && name.trim();
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(depart) && name.trim();
   const create = async () => { setBusy(true); if (await onCreate(depart, name.trim())) onClose(); else setBusy(false); };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -21,8 +21,8 @@ export const SimilarTripDialog = ({ archive, load, onCreate, onClose }) => {
         </DialogHeader>
         <label className="flex flex-col gap-1.5">
           <span className="field-label">Departure date</span>
-          <input type="date" value={depart} min={today()} onChange={(e) => setDepart(e.target.value)} className="field-input" data-testid="similar-trip-date-input" />
-          {depart && depart < today() && <span className="text-xs font-bold text-[var(--red)]" data-testid="similar-trip-date-error">Pick today or a later date</span>}
+          <input type="date" value={depart} onChange={(e) => setDepart(e.target.value)} className="field-input" data-testid="similar-trip-date-input" />
+          {depart && depart < today() && <span className="text-xs font-bold text-amber-800" data-testid="similar-trip-date-past">This date is in the past, which is fine for back capturing a trip.</span>}
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="field-label">New trip name</span>

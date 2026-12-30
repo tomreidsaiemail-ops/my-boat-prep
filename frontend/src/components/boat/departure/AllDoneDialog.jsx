@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AlertTriangle, Anchor, CheckCircle2, Info, LifeBuoy, Loader2, Sailboat } from "lucide-react";
 import { SetNow, When } from "@/components/boat/navigator/NavigatorExtras";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,9 +37,13 @@ const ActualFinish = ({ plan, onFinish }) => (
 );
 
 // What DEPART or ARRIVED is about to tick and log, shown before anything changes. help: guide text at the top.
-// legTypes: on DEPART, the planned arrival types to confirm or change.
+// legTypes: on DEPART, the planned arrival types to confirm or change. plan.warning: asked first, Continue goes on to the steps.
 export const AllDoneDialog = ({ plan, busy, onConfirm, onClose, onFinish, onEndTrip, help = null, planned = "", legTypes = null }) => {
   const depart = plan?.kind === "depart";
+  const [warnOk, setWarnOk] = useState(false);
+  useEffect(() => { if (!plan) setWarnOk(false); }, [plan]);
+  const warn = !plan?.blocked && !!plan?.warning && !warnOk;
+  const hold = !!plan?.blocked || warn;
   return (
     <Dialog open={!!plan} onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-lg border-2 border-[var(--navy)]" data-testid="all-done-dialog" onOpenAutoFocus={(e) => e.preventDefault()}>
@@ -46,28 +51,30 @@ export const AllDoneDialog = ({ plan, busy, onConfirm, onClose, onFinish, onEndT
           <>
             <DialogHeader>
               <DialogTitle className="font-display text-lg font-extrabold">{depart ? "About to depart" : "About to log your arrival"}</DialogTitle>
-              <DialogDescription>{plan.blocked ? "Finish this first, then try again:" : "This is what will be ticked and logged in the Ship's Log:"}</DialogDescription>
+              <DialogDescription>{plan.blocked ? "Finish this first, then try again:" : warn ? "Check this first:" : "This is what will be ticked and logged in the Ship's Log:"}</DialogDescription>
             </DialogHeader>
-            {!plan.blocked && help}
+            {!hold && help}
+            {warn && <p role="alert" className="flex items-start gap-2 rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" data-testid="all-done-warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />{plan.warning}, would you like to continue?</p>}
             {plan.blocked
               ? <p role="alert" className="flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-sm font-bold text-[var(--red)]" data-testid="all-done-blocked"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{plan.blocked}</p>
-              : (
+              : !warn && (
                 <ul className="flex flex-col gap-2" data-testid="all-done-steps">
                   {plan.steps.filter((s) => s.id !== "fold" || plan.endTrip).map((s) => <li key={s.id} className="flex items-start gap-2 text-sm" data-testid={`all-done-step-${s.id}`}>{ICON[s.tone || "ok"]}<span className="whitespace-pre-line">{s.text}</span></li>)}
                 </ul>
               )}
-            {!plan.blocked && plan.canFold && (
+            {!hold && plan.canFold && (
               <label className="flex items-start gap-2 rounded-lg border-2 border-[var(--navy)] px-3 py-2 text-sm font-bold" data-testid="all-done-end-trip">
                 <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={!!plan.endTrip} onChange={(e) => onEndTrip(e.target.checked)} data-testid="all-done-end-trip-checkbox" />
                 <span>End of trip: group the trip&apos;s Ship&apos;s Log entries into a trip folder, with a folder per leg{plan.listId === "returningDock" ? "" : ". Ticked when no planned legs are left in the Route Plan"}</span>
               </label>
             )}
-            {!plan.blocked && depart && legTypes}
-            {!plan.blocked && !depart && <ActualFinish plan={plan} onFinish={onFinish} />}
-            {!plan.blocked && !depart && plan.finish?.length !== 16 && <p role="alert" className="text-sm font-bold text-[var(--red)]" data-testid="all-done-actual-error">Enter the actual finish date and time to log your arrival.</p>}
-            {!plan.blocked && plan.choices && <Choices choices={plan.choices} busy={busy} disabled={plan.finish?.length !== 16} onPick={onConfirm} planned={planned} />}
+            {!hold && depart && legTypes}
+            {!hold && !depart && <ActualFinish plan={plan} onFinish={onFinish} />}
+            {!hold && !depart && plan.finish?.length !== 16 && <p role="alert" className="text-sm font-bold text-[var(--red)]" data-testid="all-done-actual-error">Enter the actual finish date and time to log your arrival.</p>}
+            {!hold && plan.choices && <Choices choices={plan.choices} busy={busy} disabled={plan.finish?.length !== 16} onPick={onConfirm} planned={planned} />}
             <div className="flex gap-2">
-              {!plan.blocked && !plan.choices && (
+              {warn && <button type="button" className="btn-solid h-11 flex-1 justify-center" onClick={() => setWarnOk(true)} data-testid="all-done-warning-continue-btn">Continue</button>}
+              {!hold && !plan.choices && (
                 <button type="button" className="btn-solid h-11 flex-1 justify-center gap-2" onClick={() => onConfirm()} disabled={busy || plan.checking || (!depart && plan.finish?.length !== 16)} data-testid="all-done-confirm-btn">
                   {(busy || plan.checking) && <Loader2 className="h-4 w-4 animate-spin" />}{depart ? "Depart now" : "Log arrival"}
                 </button>
