@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Moon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Moon, NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dmyt } from "@/lib/allDone";
 import { When } from "@/components/boat/navigator/NavigatorExtras";
@@ -10,6 +10,7 @@ import { firstLeg } from "@/components/boat/navigator/PlannedRouteView";
 import { AddLegPosition } from "@/components/boat/navigator/AddLegPosition";
 import { TideNote } from "@/components/boat/navigator/TideNote";
 import { LEGS_FLASH, legKey, moved, nextDepartAt, shift, shiftLeg } from "@/lib/legShift";
+import { allPast } from "@/lib/quickTripLog";
 
 const Field = ({ id, label, value, onChange, placeholder }) => (
   <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -109,7 +110,7 @@ const LegRow = ({ leg, n, end, onEdit, onType, flash }) => (
 // Route Planning: the Route Plan is Leg 1; further planned legs follow it in order.
 // onDraft(point, add): a Draft Plan exists, so deleting a leg opens its map at that point, and adding one opens it ready to drop the new stop.
 // onLegs(all): replaces every leg, Leg 1 (the Route Plan) included.
-export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft, onLegs }) => {
+export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft, onLegs, onQuickLog }) => {
   const legs = weather.legs || [];
   const [edit, setEdit] = useState(null);
   const [legDirty, setLegDirty] = useState(false);
@@ -194,6 +195,13 @@ export const PlannedLegs = ({ start, dest, weather = {}, name, onChange, onDraft
         </ul>
       )}
       <button type="button" className="btn-ghost h-11 justify-center gap-1.5" onClick={() => setPlacing(true)} data-testid="add-leg-btn"><Plus className="h-4 w-4" /> Add Leg...</button>
+      {/* Every date and time is past: the trip can be logged as if it had been sailed. */}
+      {onQuickLog && allPast([weather, ...legs]) && (
+        <>
+          <button type="button" className="btn-ghost h-11 justify-center gap-1.5" onClick={onQuickLog} data-testid="quick-trip-log-btn"><NotebookPen className="h-4 w-4" /> Quick Trip Log...</button>
+          <p className="-mt-1 text-xs text-[var(--muted)]" data-testid="quick-trip-log-hint">All the dates and times are in the past, so this trip can be logged in the Ship&apos;s Log as if you had sailed it.</p>
+        </>
+      )}
       <AddLegPosition open={placing} points={points} onPick={pick} onClose={() => setPlacing(false)} />
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) { setEdit(null); setLegDirty(false); } }}>
         <DialogContent className="max-h-[92vh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-lg" data-testid="leg-dialog" onOpenAutoFocus={(e) => e.preventDefault()} dirty={legDirty}>

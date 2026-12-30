@@ -11,6 +11,8 @@ import { itemText, provShoppers, sameShopper, shopGroups, shoppingFor, withProvS
 import { setPendingPhone } from "@/lib/pendingAgreement";
 import { ArchivedTrips } from "@/components/boat/trips/ArchivedTrips";
 import { TripFinishPrompt } from "@/components/boat/trips/TripFinishPrompt";
+import { QuickTripLogDialog } from "@/components/boat/navigator/QuickTripLogDialog";
+import { plannedLegs, quickTripLog } from "@/lib/quickTripLog";
 import useGps, { distressPosition } from "@/hooks/useGps";
 import useEmailSender from "@/hooks/useEmailSender";
 import useTips, { TIPS_ID, TIPS_LIST } from "@/hooks/useTips";
@@ -334,6 +336,8 @@ export default function BoatPrep({ boatId, boats }) {
   // A Search Boat Inventory result being looked at in its zone window: { areaId, itemId, query, at }.
   const [invFocus, setInvFocus] = useState(null);
   const [interim, setInterim] = useState(false);
+  // Quick Trip Log: the Route Plan (from routeTrips) whose past trip is being logged as if sailed.
+  const [quickLog, setQuickLog] = useState(null);
   const [printMode, setPrintMode] = useState(null);
   const [tripDate, setTripDate] = useState(todayISO);
   const VERBOSE_DATE = verbose(tripDate);
@@ -1823,7 +1827,8 @@ export default function BoatPrep({ boatId, boats }) {
             <NavigatorAsk key={`${boatId}-${active.id}`} shared={sharedBoat} onLeaving={allLists.some((l) => l.id === "leavingDock") ? () => setActiveId("leavingDock") : undefined}
               onArriving={allLists.some((l) => l.id === "arrivingDest") ? () => setActiveId("arrivingDest") : undefined}
               onReturning={allLists.some((l) => l.id === "returningDock") ? () => setActiveId("returningDock") : undefined} guide={active.id === DEFAULT_TRIP ? guide : null}
-              tripId={active.id} provisioned={(state.data.provisions || []).some((i) => i.checked)} endStep={active.id === ended ? archiveStep : null} boat={tripBoat(boat, active.id)} sailed={boat.legs?.[active.id]} departed={departed(active.id)} onChange={tripChange(active.id)} onWeather={tripWeather(active.id)} boatId={boats.current.boat_id} items={items.map((i) => labelFor(i)).filter(Boolean)} online={online} locked={!premium} onUpgrade={() => askUpgrade("Magic Marine Navigator")} />
+              tripId={active.id} provisioned={(state.data.provisions || []).some((i) => i.checked)} endStep={active.id === ended ? archiveStep : null} boat={tripBoat(boat, active.id)} sailed={boat.legs?.[active.id]} departed={departed(active.id)} onChange={tripChange(active.id)} onWeather={tripWeather(active.id)} boatId={boats.current.boat_id} items={items.map((i) => labelFor(i)).filter(Boolean)} online={online} locked={!premium} onUpgrade={() => askUpgrade("Magic Marine Navigator")}
+              onQuickLog={!crew && !departed(active.id) && boat.trip_ended !== active.id && !boat.underway?.trip_id ? () => setQuickLog(routeTrips(state.registry, boat).find((t) => t.id === active.id) || null) : undefined} />
           )}
           {crew && isTripList(active) && <WeatherPhotos boat={tripBoat(boat, active.id)} readOnly boatId={boats.current.boat_id} owner={boats.current.owner_id} online={online} />}
           {showMpa && mpaOn && (
@@ -1967,6 +1972,16 @@ export default function BoatPrep({ boatId, boats }) {
         onConfirm={() => { remove(dialog.item.id); setDialog(null); }} onClose={() => setDialog(null)} />
       <DeleteGroupDialog group={dialog?.type === "deleteGroup" ? dialog.group : null} labelFor={labelFor} onHeadOnly={(id) => { remove(id); setDialog(null); }}
         onConfirm={(ids) => { removeMany(ids); setDialog(null); }} onClose={() => setDialog(null)} />
+      {quickLog && (
+        <QuickTripLogDialog trip={quickLog} legs={plannedLegs(tripBoat(boat, quickLog.id))} onClose={() => setQuickLog(null)}
+          onConfirm={() => {
+            const t = quickLog;
+            mutate((s) => quickTripLog(s, t, tickedBy));
+            setQuickLog(null);
+            toast.success(`${t.name} is logged in the Ship's Log, grouped in a trip folder with a folder per leg`);
+            trips.askArchive(t.id, t.name);
+          }} />
+      )}
       <TripFinishPrompt ask={trips.ask} onClose={trips.closeAsk} onMail={trips.setMail}
         onConfirm={async () => {
           const g = guide;

@@ -87,7 +87,7 @@ const TripFlag = ({ label, title, testId }) => (
 // interim: the New departure window on Arriving at Destination (today's leg of the trip). timesNote: shown under its times.
 // guide: the Model Vessel's Trip Planning guide; until the Quick Draft Plan is done only the bubbles, START and DESTINATION show.
 // tripId: this Trip Planning list (for the crew window). provisioned: something on Provisions is ticked. endStep: the trip has ended, its next steps replace Leave.
-export const NavigatorAsk = ({ boat, onChange, onWeather, items, online, locked, onUpgrade, boatId, interim, timesNote, legNo = 1, onLeaving, onArriving, onReturning, sailed, departed, guide = null, tripId, provisioned, endStep = null, shared = null }) => {
+export const NavigatorAsk = ({ boat, onChange, onWeather, items, online, locked, onUpgrade, boatId, interim, timesNote, legNo = 1, onLeaving, onArriving, onReturning, sailed, departed, guide = null, tripId, provisioned, endStep = null, shared = null, onQuickLog }) => {
   const start = boat.route_start || "";
   const dest = boat.route_dest || "";
   const auto = useRef(routeText(start, dest));
@@ -253,7 +253,7 @@ export const NavigatorAsk = ({ boat, onChange, onWeather, items, online, locked,
       {showPhotos && !early && <WeatherPhotos boat={boat} onPatch={onWeather} online={online} boatId={boatId} open={photosOpen} onToggle={() => setPhotosOpen((o) => !o)} />}
       {showPhotos && !early && photosOpen && <NavigatorReminders />}
       {!early && <TripTiming weather={boat.weather || {}} onChange={onWeather} interim={interim} note={timesNote} start={start} dest={dest} why={whyGoing} />}
-      {!interim && !early && <PlannedLegs start={start.trim()} dest={dest.trim()} weather={boat.weather || {}} onChange={onWeather} onLegs={putLegs} onDraft={draft ? (select, add = null) => setQuick({ select, add }) : undefined} />}
+      {!interim && !early && <PlannedLegs start={start.trim()} dest={dest.trim()} weather={boat.weather || {}} onChange={onWeather} onLegs={putLegs} onQuickLog={onQuickLog} onDraft={draft ? (select, add = null) => setQuick({ select, add }) : undefined} />}
     </div>
   );
 };
