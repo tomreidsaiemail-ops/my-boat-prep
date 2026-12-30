@@ -124,15 +124,52 @@ def log_when(it: dict, tz_name: str = "") -> str:
     return f"Event: {e}" if e == made or not made else f"Event: {e} · Entry made: {made}"
 
 
-def arrange_log(items: list) -> list:
-    """Ship's Log folders: each passage or year folder is followed by its logs (items point at their folder with `in`)."""
-    if not any(isinstance(it, dict) and it.get("folder") for it in items):
+def _ts(s) -> float:
+    try:
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return 0.0
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def _event_keys(items: list, parent) -> dict:
+    """Event time of each row (an undated row keeps the time of the row above); a folder takes its earliest entry, or its From date."""
+    keys, prev = {}, 0.0
+    for it in items:
+        if not it.get("folder"):
+            prev = _ts(it.get("event_at") or _logged_at(it)) or prev
+            keys[id(it)] = prev
+
+    def fkey(f, n=0):
+        if id(f) in keys:
+            return keys[id(f)]
+        fid = _key(f.get("id"))
+        ts = [t for t in ((fkey(k, n + 1) if k.get("folder") and n < 5 else keys.get(id(k))) for k in items if parent(k) == fid) if t is not None]
+        frm = str(f.get("from") or "")
+        keys[id(f)] = min(ts) if ts else (_ts(f"{frm}T00:00:00") if len(frm) == 10 else 0.0)
+        return keys[id(f)]
+    for it in items:
+        if it.get("folder"):
+            fkey(it)
+    return keys
+
+
+def arrange_log(items: list, by_time: bool = False) -> list:
+    """Ship's Log folders: each passage or year folder is followed by its logs (items point at their folder with `in`).
+    by_time: in event time order, so a back captured trip sits with its dates."""
+    dicts = all(isinstance(it, dict) for it in items)
+    folders = any(isinstance(it, dict) and it.get("folder") for it in items)
+    if not folders and not (by_time and dicts):
         return items
     by = {_key(it.get("id")): it for it in items if _key(it.get("id")) is not None}
 
     def parent(it):
         p = _key(it.get("in"))
         return p if p is not None and p != _key(it.get("id")) and (by.get(p) or {}).get("folder") else None
+    keys = _event_keys(items, parent) if by_time and dicts else None
+
+    def order(xs):
+        return sorted(xs, key=lambda it: keys.get(id(it), 0.0)) if keys is not None else xs
     kids, out, seen = {}, [], set()
     for it in items:
         if parent(it):
@@ -144,11 +181,10 @@ def arrange_log(items: list) -> list:
         seen.add(id(it))
         out.append({**it, "_depth": depth})
         if it.get("folder"):
-            for k in kids.get(_key(it.get("id")), []):
+            for k in order(kids.get(_key(it.get("id")), [])):
                 walk(k, depth + 1)
-    for it in items:
-        if not parent(it):
-            walk(it, 0)
+    for it in order([it for it in items if not parent(it)]):
+        walk(it, 0)
     return out
 
 
@@ -156,7 +192,7 @@ def render_items(items: list, ctx: dict, log: bool = False) -> list:
     # Ship's Log: the 'Record any noteworthy event' prompt only goes out while there are no logs.
     if log and any(it.get("dynamic") != "logPrompt" for it in items):
         items = [it for it in items if it.get("dynamic") != "logPrompt"]
-    items = arrange_log(items)
+    items = arrange_log(items, by_time=log)
     return [{"label": _with_badges(it, _label(it, ctx)), "checked": bool(it.get("checked")), "flagged": bool(it.get("flagged")), "indent": bool(it.get("indent")) and n > 0,
              "depth": it.get("_depth") or ((it.get("level") if isinstance(it.get("level"), int) and 1 <= it.get("level") <= 3 else 1) if it.get("indent") and n > 0 else 0), **({"folder": True} if it.get("folder") else {}),
              **({"when": w} if log and (w := log_when(it, ctx.get("tz") or "")) else {}),

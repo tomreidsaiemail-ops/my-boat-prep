@@ -1,5 +1,7 @@
 // Ship's Log folders: passage folders (Source - Destination - Date range) and year folders ("2024 Ship's Logs").
 // A log or folder belongs to a folder through `in`; folders keep `open` so they sync like any other log row.
+import { eventAt } from "@/lib/logTime";
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isStamp = (id) => typeof id === "number" && id > 1e12 && id < 1e13;
 const iso = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -10,11 +12,34 @@ export const rangeText = (from, to) => (from && to && from !== to ? `${niceDate(
 export const passageName = (src, dst, from, to) => [src.trim() || "?", dst.trim() || "?", rangeText(from, to)].filter(Boolean).join(" - ");
 
 const parentOf = (byId, i) => (i.in && byId.get(i.in)?.folder && i.in !== i.id ? i.in : null);
-export const topLevel = (items) => { const byId = new Map(items.map((i) => [i.id, i])); return items.filter((i) => !parentOf(byId, i)); };
 
-// Display order: each folder is followed by its contents; contents of closed folders are hidden.
+// Date order by event time, so a back captured trip sits with its dates. An undated row keeps the time of the row above it;
+// a folder sorts by its earliest entry (or its From date).
+const eventKeys = (items, byId) => {
+  const keys = new Map();
+  let prev = 0;
+  items.forEach((i) => { if (!i.folder) { prev = Date.parse(eventAt(i)) || prev; keys.set(i.id, prev); } });
+  const folderKey = (f, n = 0) => {
+    if (keys.has(f.id)) return keys.get(f.id);
+    const kids = items.filter((i) => parentOf(byId, i) === f.id).map((k) => (k.folder && n < 5 ? folderKey(k, n + 1) : keys.get(k.id))).filter((t) => t != null);
+    const t = kids.length ? Math.min(...kids) : (DAY.test(f.from || "") ? Date.parse(`${f.from}T00:00`) : 0);
+    keys.set(f.id, t);
+    return t;
+  };
+  items.forEach((i) => { if (i.folder) folderKey(i); });
+  return keys;
+};
+const byTime = (keys) => (a, b) => (keys.get(a.id) || 0) - (keys.get(b.id) || 0);
+
+export const topLevel = (items) => {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return items.filter((i) => !parentOf(byId, i)).sort(byTime(eventKeys(items, byId)));
+};
+
+// Display order: each folder is followed by its contents (all in date order); contents of closed folders are hidden.
 export const arrangeLog = (items) => {
   const byId = new Map(items.map((i) => [i.id, i]));
+  const order = byTime(eventKeys(items, byId));
   const kids = new Map();
   items.forEach((i) => { const p = parentOf(byId, i); if (p) kids.set(p, [...(kids.get(p) || []), i]); });
   const out = [];
@@ -23,9 +48,9 @@ export const arrangeLog = (items) => {
     if (seen.has(i.id)) return;
     seen.add(i.id);
     out.push({ item: i, depth, hidden });
-    if (i.folder) (kids.get(i.id) || []).forEach((k) => walk(k, depth + 1, hidden || !i.open));
+    if (i.folder) [...(kids.get(i.id) || [])].sort(order).forEach((k) => walk(k, depth + 1, hidden || !i.open));
   };
-  items.filter((i) => !parentOf(byId, i)).forEach((i) => walk(i, 0, false));
+  items.filter((i) => !parentOf(byId, i)).sort(order).forEach((i) => walk(i, 0, false));
   const counts = Object.fromEntries([...kids].map(([id, ks]) => [id, ks.length]));
   return { rows: out, counts };
 };

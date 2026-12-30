@@ -55,8 +55,8 @@ export const photoCollector = (on) => {
 };
 const noPhoto = () => "";
 
-const checklistRows = (raw, labelFor, areaName, photo = noPhoto, photoUrl) => {
-  const folders = raw.some((i) => i.folder);
+const checklistRows = (raw, labelFor, areaName, photo = noPhoto, photoUrl, log = false) => {
+  const folders = log || raw.some((i) => i.folder);
   const rows = folders ? arrangeLog(raw).rows : raw.map((item) => ({ item, depth: 0 }));
   const items = rows.map((r) => r.item);
   const byId = new Map(raw.map((i) => [i.id, i]));
@@ -104,7 +104,7 @@ const maintRows = (items, defs, custom, yearBuilt, photo = noPhoto, photoUrl) =>
 export const listRows = (list, items, ctx) => {
   if (list.kind === "budget") return budgetRows(items, ctx.currency);
   if (list.kind === MAINT_KIND) return maintRows(items, ctx.maintDefs(list), list.maint === "custom", ctx.yearBuilt, ctx.photo, ctx.itemPhotoUrl);
-  return checklistRows(items, ctx.labelFor, ctx.areaName, ctx.photo, ctx.itemPhotoUrl);
+  return checklistRows(items, ctx.labelFor, ctx.areaName, ctx.photo, ctx.itemPhotoUrl, list.id === "shipsLog");
 };
 
 const SKIP = new Set(["weather", "depart", "arrive", "pob_manual", "underway", "route_trip", "route_trip_day", "legs", "last_levels"]);
